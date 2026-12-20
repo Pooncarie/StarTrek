@@ -161,38 +161,45 @@ let updateDocking state =
 
 let shortRangeScan state =
     let state = updateDocking state |> refreshCondition
-    let printSector (sectors: Sector array2d) line =
 
-        let printIt sector =
-            match sector with
-            | Klingon k -> " " + k.Symbol
-            | Enterprise e -> " " + e.Symbol
-            | Star s -> " " + s.Symbol
-            | Starbase s -> " " + s.Symbol
-            | EmptySpace e -> " " + e.Symbol
+    if state.Enterprise.ShortRangeSensors < 0 then
+        printfn ""
+        printfn "*** SHORT RANGE SENSORS ARE OUT ***"
+        printfn ""
+        state
+    else
+        let printSector (sectors: Sector array2d) line =
 
-        sectorRange |> List.map (fun i -> printIt sectors[line, i]) |> String.concat ""
+            let printIt sector =
+                match sector with
+                | Klingon k -> " " + k.Symbol
+                | Enterprise e -> " " + e.Symbol
+                | Star s -> " " + s.Symbol
+                | Starbase s -> " " + s.Symbol
+                | EmptySpace e -> " " + e.Symbol
+
+            sectorRange |> List.map (fun i -> printIt sectors[line, i]) |> String.concat ""
 
 
-    let srs =
-        let sectors = (currentQuadrant state).Sectors
+        let srs =
+            let sectors = (currentQuadrant state).Sectors
 
-        [ ""
-          $"SHORT RANGE SCAN FOR QUADRANT {(quadrantName state.CurrentQuadrant)}"
-          ""
-          " +--1---2---3---4---5---6---7---8-+"
-          $"1|{printSector sectors 0}|1        STARDATE            {state.StarDate:N1}"
-          $"2|{printSector sectors 1}|2        CONDITION           {getConditionStr state.Enterprise}"
-          $"3|{printSector sectors 2}|3        QUADRANT            {fst state.CurrentQuadrant + 1},{snd state.CurrentQuadrant + 1}"
-          $"4|{printSector sectors 3}|4        SECTOR              {fst state.CurrentSector + 1},{snd state.CurrentSector + 1}"
-          $"5|{printSector sectors 4}|5        PHOTO TORPEDOES     {state.Enterprise.Torpedoes}"
-          $"6|{printSector sectors 5}|6        TOTAL ENERGY        {state.Enterprise.Energy + state.Enterprise.ShieldEnergy}"
-          $"7|{printSector sectors 6}|7        SHIELDS             {state.Enterprise.ShieldEnergy}"
-          $"8|{printSector sectors 7}|8        KLINGONS REMAINING  {state.TotalKlingons}"
-          " +--------------------------------+" ]
+            [ ""
+              $"SHORT RANGE SCAN FOR QUADRANT {(quadrantName state.CurrentQuadrant)}"
+              ""
+              " +--1---2---3---4---5---6---7---8-+"
+              $"1|{printSector sectors 0}|1        STARDATE            {state.StarDate:N1}"
+              $"2|{printSector sectors 1}|2        CONDITION           {getConditionStr state.Enterprise}"
+              $"3|{printSector sectors 2}|3        QUADRANT            {fst state.CurrentQuadrant + 1},{snd state.CurrentQuadrant + 1}"
+              $"4|{printSector sectors 3}|4        SECTOR              {fst state.CurrentSector + 1},{snd state.CurrentSector + 1}"
+              $"5|{printSector sectors 4}|5        PHOTO TORPEDOES     {state.Enterprise.Torpedoes}"
+              $"6|{printSector sectors 5}|6        TOTAL ENERGY        {state.Enterprise.Energy + state.Enterprise.ShieldEnergy}"
+              $"7|{printSector sectors 6}|7        SHIELDS             {state.Enterprise.ShieldEnergy}"
+              $"8|{printSector sectors 7}|8        KLINGONS REMAINING  {state.TotalKlingons}"
+              " +--------------------------------+" ]
 
-    printList srs
-    state
+        printList srs
+        state
 
 let changeQuadrant (random: Random) state newQuadrant =
 

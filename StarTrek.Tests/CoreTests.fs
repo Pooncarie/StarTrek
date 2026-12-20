@@ -741,6 +741,50 @@ let conditionTests =
     ]
 
 [<Tests>]
+let sensorTests =
+    testList "Short-range sensors" [
+        test "damaged short-range sensors suppress scan output" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 3000 0
+                |> fun current ->
+                    { current with
+                        Enterprise = { current.Enterprise with ShortRangeSensors = -1.0 } }
+
+            let result, output = captureOutput (fun () -> Program.shortRangeScan state)
+
+            Expect.isTrue (output.Contains("*** SHORT RANGE SENSORS ARE OUT ***")) "sensors-out message should be printed"
+            Expect.isFalse (output.Contains("SHORT RANGE SCAN FOR QUADRANT")) "the scan grid must not be printed"
+            Expect.equal result state "state should remain intact when no docking state applies"
+        }
+
+        test "docking and resupply still happen while short-range sensors are damaged" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 500 250
+                |> addStarbaseAt (4, 3)
+                |> fun current ->
+                    { current with
+                        Enterprise =
+                            { current.Enterprise with
+                                ShortRangeSensors = -1.0
+                                Torpedoes = 2 } }
+
+            let result, output = captureOutput (fun () -> Program.shortRangeScan state)
+
+            Expect.isTrue (output.Contains("*** SHORT RANGE SENSORS ARE OUT ***")) "sensors-out message should be printed"
+            Expect.isFalse (output.Contains("SHORT RANGE SCAN FOR QUADRANT")) "the scan grid must not be printed"
+            Expect.isTrue result.Enterprise.IsDocked "docking should be updated before the sensor check"
+            Expect.equal result.Enterprise.Energy 3000 "docked Enterprise should still be resupplied"
+            Expect.equal (State.getStarbases result |> List.length) 1 "the starbase must remain on the board"
+        }
+
+        test "working short-range sensors still render the scan" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+            let _, output = captureOutput (fun () -> Program.shortRangeScan state)
+            Expect.isTrue (output.Contains("SHORT RANGE SCAN FOR QUADRANT")) "working sensors should print the scan"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {
