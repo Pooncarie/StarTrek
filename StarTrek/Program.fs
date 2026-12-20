@@ -294,25 +294,25 @@ let getWarp state : (int * double) option =
         warpError warpFactor
         None
 
-let useShieldEnergy state warpFactor =
-    if state.Enterprise.Energy <> state.Enterprise.Energy - (int warpFactor) - 10 then
-        printfn "SHIELD CONTROL SUPPLIES ENERGY TO SHIELDS"
-        let mutable shieldEnergy = state.Enterprise.ShieldEnergy + state.Enterprise.Energy
+let useShieldEnergy state warpSpeed =
+    let remainingEnergy = state.Enterprise.Energy - warpSpeed - 10
 
-        if shieldEnergy < 0 then
-            shieldEnergy <- 0
-
-        let energy = 0
+    if remainingEnergy >= 0 then
+        { state with
+            Enterprise =
+                { state.Enterprise with
+                    Energy = remainingEnergy } }
+    else
+        printfn "SHIELD CONTROL SUPPLIES ENERGY TO COMPLETE THE MANEUVER."
+        let shieldEnergy = max 0 (state.Enterprise.ShieldEnergy + remainingEnergy)
 
         { state with
             Enterprise =
                 { state.Enterprise with
                     ShieldEnergy = shieldEnergy
-                    Energy = energy } }
-    else
-        state
+                    Energy = 0 } }
 
-let navigateQuadrant state x y warpFactor =
+let navigateQuadrant state x y (warpFactor: double) =
     if
         fst state.CurrentQuadrant + x < 0
         || fst state.CurrentQuadrant + x > maxQuadrants - 1
@@ -328,10 +328,8 @@ let navigateQuadrant state x y warpFactor =
             $@"AT SECTOR {fst state.CurrentSector + 1},{snd state.CurrentSector + 1} 
             OF QUADRANT {fst state.CurrentQuadrant + 1},{snd state.CurrentQuadrant + 1}"
 
-        useShieldEnergy
-            { state with
-                StarDate = state.StarDate + 1.0 }
-            warpFactor
+        { state with
+            StarDate = state.StarDate + 1.0 }
     else
         let newQuadrant = (fst state.CurrentQuadrant + x, snd state.CurrentQuadrant + y)
 
@@ -590,7 +588,7 @@ let navigate state =
             for i = 0 to (int warpSpeed) - 1 do
                 s1 <- navigateSector s1 course warpFactor
 
-            shortRangeScan s1
+            shortRangeScan (useShieldEnergy s1 warpSpeed)
 
 let longRangeScan state =
     let getQuadrant state qadrantId : Quadrant option =

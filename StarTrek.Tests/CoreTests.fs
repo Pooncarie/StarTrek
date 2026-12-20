@@ -2,11 +2,39 @@ module CoreTests
 
 open Expecto
 open System
+open System.IO
 open Domain
 
 type private FixedRandom(value: double) =
     inherit Random()
     override _.NextDouble() = value
+
+let private runNavigate state input =
+    let originalInput = Console.In
+
+    try
+        Console.SetIn(new StringReader(input))
+        Program.navigate state
+    finally
+        Console.SetIn(originalInput)
+
+let private stateForWarp startQuadrant startSector energy shields =
+    let state = State.createState
+    let quadrant = state.Galaxy.Quadrants[fst startQuadrant, snd startQuadrant]
+    Quadrant.clearSectors quadrant
+    quadrant.Sectors[fst startSector, snd startSector] <- Sector.createEnterprise startSector
+
+    state.Galaxy.Quadrants[fst startQuadrant, snd startQuadrant] <-
+        { quadrant with Klingons = 0; Starbases = 0; Stars = 0 }
+
+    { state with
+        CurrentQuadrant = startQuadrant
+        CurrentSector = startSector
+        Enterprise =
+            { state.Enterprise with
+                SectorId = startSector
+                Energy = energy
+                ShieldEnergy = shields } }
 
 [<Tests>]
 let deviceReaderTests =
@@ -260,6 +288,78 @@ let klingonMovementTests =
             Expect.equal starbases 1 "movement must not overwrite a starbase"
             Expect.equal stars 1 "movement must not overwrite a star"
             Expect.equal enterprises 1 "movement must not overwrite the Enterprise"
+        }
+    ]
+
+[<Tests>]
+let warpEnergyAccountingTests =
+    testSequenced
+    <| testList "Warp energy accounting" [
+        test "deducts the maneuver cost from energy when enough is available" {
+            let state = State.createState
+
+            let state =
+                { state with
+                    Enterprise =
+                        { state.Enterprise with
+                            Energy = 100
+                            ShieldEnergy = 50 } }
+
+            let result = Program.useShieldEnergy state 8
+
+            Expect.equal result.Enterprise.Energy 82 "warp speed 8 costs 8 + 10 energy"
+            Expect.equal result.Enterprise.ShieldEnergy 50 "shields should not be used when energy is sufficient"
+        }
+
+        test "draws only the energy shortage from shields" {
+            let state = State.createState
+
+            let state =
+                { state with
+                    Enterprise =
+                        { state.Enterprise with
+                            Energy = 12
+                            ShieldEnergy = 100 } }
+
+            let result = Program.useShieldEnergy state 8
+
+            Expect.equal result.Enterprise.Energy 0 "energy should be reduced to zero"
+            Expect.equal result.Enterprise.ShieldEnergy 94 "shields should supply only the remaining 6 units"
+        }
+
+        test "clamps shields at zero when total energy is insufficient" {
+            let state = State.createState
+
+            let state =
+                { state with
+                    Enterprise =
+                        { state.Enterprise with
+                            Energy = 5
+                            ShieldEnergy = 2 } }
+
+            let result = Program.useShieldEnergy state 8
+
+            Expect.equal result.Enterprise.Energy 0 "energy should be reduced to zero"
+            Expect.equal result.Enterprise.ShieldEnergy 0 "shields should not become negative"
+        }
+
+        test "successful warp deducts N + 10 once" {
+            let state = stateForWarp (0, 0) (0, 0) 3000 0
+            let result = runNavigate state "1\n0.5\n"
+
+            Expect.equal result.CurrentSector (0, 4) "warp 0.5 should move four sectors north"
+            Expect.equal result.Enterprise.Energy 2986 "warp 0.5 should cost N=4 plus 10 energy"
+            Expect.equal result.Enterprise.ShieldEnergy 0 "shields should remain unchanged"
+        }
+
+        test "blocked perimeter warp does not transfer all energy to shields" {
+            let state = stateForWarp (7, 0) (7, 0) 3000 0
+            let result = runNavigate state "7\n0.5\n"
+
+            Expect.equal result.CurrentQuadrant (7, 0) "the ship should remain in the same quadrant"
+            Expect.equal result.CurrentSector (7, 0) "the ship should be stopped at the perimeter"
+            Expect.equal result.Enterprise.Energy 2986 "the failed crossing should cost only N=4 plus 10 energy"
+            Expect.equal result.Enterprise.ShieldEnergy 0 "shields should remain unchanged"
         }
     ]
 

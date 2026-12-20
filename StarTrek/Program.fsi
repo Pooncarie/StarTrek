@@ -26,7 +26,7 @@ val getCourse: unit -> double option
 
 val getWarp: state: State -> (int * double) option
 
-val useShieldEnergy: state: State -> warpFactor: double -> State
+val useShieldEnergy: state: State -> warpSpeed: int -> State
 
 val navigateQuadrant: state: State -> x: int -> y: int -> warpFactor: double -> State
 
