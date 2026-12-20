@@ -12,7 +12,6 @@ let initialEnergy = 3000
 let initialShieldStrength = 0
 let initialTorpedoes = 10
 let rollKlingonShieldStrength (random: Random) = int (200.0 * (0.5 + random.NextDouble()))
-let initialStardate = (rnd.NextDouble() * 20.0 + 20.0) * 100.0
 let fnr (random: Random) = int (random.NextDouble() * 7.98 + 1.01)
 let square (x: double) = x * x
 

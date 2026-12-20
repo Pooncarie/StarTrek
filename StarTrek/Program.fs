@@ -1049,7 +1049,7 @@ let mainLoop () =
         | Some _ -> endOfGame nextState
         | None -> runGame nextState
 
-    startGame rnd createState
+    startGame rnd (createState rnd)
     |> shortRangeScan
     |> runGame
 

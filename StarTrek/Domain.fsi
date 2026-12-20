@@ -19,8 +19,6 @@ val initialTorpedoes: int
 
 val rollKlingonShieldStrength: random: Random -> int
 
-val initialStardate: double
-
 val fnr: random: Random -> int
 
 val square: x: double -> double

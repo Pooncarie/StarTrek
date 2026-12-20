@@ -4,6 +4,7 @@ open Domain
 open Sector
 open Quadrant
 open Enterprise
+open System
 
 type Galaxy = {
     Quadrants : Quadrant array2d 
@@ -45,8 +46,9 @@ let ensureAtLeastOneStarbase state quadrantId =
             TotalKlingons = state.TotalKlingons + extraKlingons
             InitialKlingons = state.InitialKlingons + extraKlingons }
 
-let createState = 
-    let createGalaxy = { Quadrants = Array2D.init maxQuadrants maxQuadrants (fun i j -> createQuadrant i j) }
+let createState (random: Random) =
+    let createGalaxy =
+        { Quadrants = Array2D.init maxQuadrants maxQuadrants (fun i j -> createQuadrant random i j) }
 
     let arrayOfMove = [|
         [| 0; 1|]
@@ -60,15 +62,15 @@ let createState =
         [| 0; 1|]
         |]
 
-    let tmpStarDate = initialStardate
+    let tmpStarDate = (random.NextDouble() * 20.0 + 20.0) * 100.0
 
     let s = {
         Galaxy = createGalaxy
         Enterprise = createEnterprise (0,0) 
         StarDate = tmpStarDate
         StartedOnStardate = tmpStarDate
-        NumberOfStarDays = 25 + (int) (rnd.NextDouble() * 10.0)
-        DamageRepairDelay = 0.5 * rnd.NextDouble()
+        NumberOfStarDays = 25 + (int) (random.NextDouble() * 10.0)
+        DamageRepairDelay = 0.5 * random.NextDouble()
         CurrentQuadrant = QuadrantId(0, 0)
         CurrentSector = SectorId(0,0)
         InitialKlingons = 0

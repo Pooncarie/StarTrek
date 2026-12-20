@@ -42,11 +42,13 @@ let private captureOutput action =
     finally
         Console.SetOut(originalOutput)
 
+let private freshState () = State.createState (Random(20261220))
+
 let private runNavigate state input =
     withInput input (fun () -> Program.navigate state)
 
 let private stateForWarp startQuadrant startSector energy shields =
-    let state = State.createState
+    let state = freshState ()
     let quadrant = state.Galaxy.Quadrants[fst startQuadrant, snd startQuadrant]
     Quadrant.clearSectors quadrant
     quadrant.Sectors[fst startSector, snd startSector] <- Sector.createEnterprise startSector
@@ -87,14 +89,16 @@ let private stateWithTwoKlingons shields =
     { state with TotalKlingons = 2 }
 
 let private emptyGalaxyState () =
+    let random = Random(20261220)
+
     let quadrants =
         Array2D.init maxQuadrants maxQuadrants (fun i j ->
-            { Quadrant.createQuadrant i j with
+            { Quadrant.createQuadrant random i j with
                 Klingons = 0
                 Starbases = 0
                 Stars = 0 })
 
-    let baseState = State.createState
+    let baseState = freshState ()
 
     let galaxy: State.Galaxy = { Quadrants = quadrants }
 
@@ -176,7 +180,7 @@ let deviceWriterTests =
 let directionTests =
     testList "State direction table" [
         test "matches the BASIC C(1..9) course vectors" {
-            let directions = State.createState.DirectionArray
+            let directions = (freshState ()).DirectionArray
 
             let expected =
                 [| [| 0; 1 |]
@@ -268,7 +272,7 @@ let klingonShieldTests =
 let quadrantPlacementTests =
     testList "Program.changeQuadrant placement" [
         test "places every declared object in its own cell with matching sector ID" {
-            let state = State.createState
+            let state = freshState ()
             let quadrantId = (0, 0)
             let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
 
@@ -365,7 +369,7 @@ let warpEnergyAccountingTests =
     testSequenced
     <| testList "Warp energy accounting" [
         test "deducts the maneuver cost from energy when enough is available" {
-            let state = State.createState
+            let state = freshState ()
 
             let state =
                 { state with
@@ -381,7 +385,7 @@ let warpEnergyAccountingTests =
         }
 
         test "draws only the energy shortage from shields" {
-            let state = State.createState
+            let state = freshState ()
 
             let state =
                 { state with
@@ -397,7 +401,7 @@ let warpEnergyAccountingTests =
         }
 
         test "clamps shields at zero when total energy is insufficient" {
-            let state = State.createState
+            let state = freshState ()
 
             let state =
                 { state with
@@ -460,7 +464,7 @@ let courseParsingTests =
 let courseVectorTests =
     testList "Course vector calculation" [
         test "interpolates between the lower adjacent direction vectors" {
-            let directions = State.createState.DirectionArray
+            let directions = (freshState ()).DirectionArray
             Expect.equal (Program.getCourseVector directions 0.0) (0.0, 1.0) "course 1 points north"
             Expect.equal (Program.getCourseVector directions 1.5) (-1.0, 0.5) "course 2.5 is half-way north-west"
             Expect.equal (Program.getCourseVector directions 3.5) (-0.5, -1.0) "course 4.5 is half-way west-south-west"
@@ -996,7 +1000,7 @@ let menu2Tests =
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {
-            let state = State.createState
+            let state = freshState ()
             let quadrantId = (4, 4)
             let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
 
@@ -1052,7 +1056,7 @@ let randomBoundsTests =
         }
 
         test "startGame can select a starting quadrant in the eighth row and column" {
-            let state = State.createState
+            let state = freshState ()
             let result, _ = captureOutput (fun () -> Program.startGame (FirstCallsRandom 2) state)
             Expect.equal result.CurrentQuadrant (7, 7) "starting quadrant indices should include 7"
         }
@@ -1331,7 +1335,8 @@ let endGameTests =
         }
 
         test "createState records the initial Klingon count" {
-            Expect.equal State.createState.InitialKlingons State.createState.TotalKlingons "K7 should start equal to K9"
+            let state = freshState ()
+            Expect.equal state.InitialKlingons state.TotalKlingons "K7 should start equal to K9"
         }
     ]
 
@@ -1390,6 +1395,37 @@ let endingFlowTests =
 
             Expect.equal result.EndOfGameReason (Some Endings.Quit) "resignation should return a Quit ending state"
             Expect.isTrue (output.Contains("THERE WERE")) "ending summary should be printed before returning"
+        }
+    ]
+
+[<Tests>]
+let stateCreationTests =
+    testList "State.createState" [
+        test "produces the same state from two generators with the same seed" {
+            let first = State.createState (Random(42))
+            let second = State.createState (Random(42))
+
+            Expect.equal first.StarDate second.StarDate "stardate should come from the supplied generator"
+            Expect.equal first.StartedOnStardate second.StartedOnStardate "start date should match"
+            Expect.equal first.NumberOfStarDays second.NumberOfStarDays "mission length should match"
+            Expect.equal first.DamageRepairDelay second.DamageRepairDelay "repair delay should match"
+            Expect.equal first.InitialKlingons second.InitialKlingons "galaxy Klingon count should match"
+            Expect.equal first.TotalStarbases second.TotalStarbases "galaxy starbase count should match"
+        }
+
+        test "creates an independent galaxy for every call" {
+            let first = State.createState (Random(42))
+            let second = State.createState (Random(42))
+
+            Expect.isFalse
+                (obj.ReferenceEquals(first.Galaxy.Quadrants, second.Galaxy.Quadrants))
+                "each state should own a separate quadrant array"
+
+            first.Galaxy.Quadrants[0, 0].Sectors[0, 0] <- Sector.createStar (0, 0)
+
+            match second.Galaxy.Quadrants[0, 0].Sectors[0, 0] with
+            | Sector.EmptySpace _ -> ()
+            | _ -> failtest "mutating one state's galaxy must not change another state"
         }
     ]
 

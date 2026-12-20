@@ -37,7 +37,9 @@ will act on it confidently.
   `dotnet run --project StarTrek.Tests\StarTrek.Tests.fsproj`. `dotnet test` does
   not discover these tests and is not verification here.
 - **Entry point:** `StarTrek/Program.fs` (`main`) is an interactive console game
-  loop. Input comes from standard input and output goes to the console.
+  loop. Input comes from standard input and output goes to the console. Game
+  endings are returned as `State.EndOfGameReason`; `main` chooses the process
+  exit code (`0` for Won/Quit or end-of-input, `1` for other endings).
 - **Source layout:** 15 `.fs` modules, each with a matching `.fsi` signature file.
   Compile order in `StarTrek/StarTrek.fsproj` is significant: `Domain`,
   `Enterprise`, `Klingon`, `Star`, `EmptySpace`, `Starbase`, `Sector`, `Quadrant`,
@@ -54,9 +56,11 @@ will act on it confidently.
   Match the surrounding code `⟨decide: adopt a formatter⟩`.
 - **Game state and effects:** `State` and `Galaxy` are passed explicitly and are
   mostly immutable records, but `Quadrant.Sectors` is a mutable `array2d` updated
-  in place during play. `Domain.rnd` is a shared global `Random`, and some random
-  values are computed at module initialisation. Account for shared references and
-  nondeterminism when changing or testing game logic.
+  in place during play. `State.createState` takes an explicit `Random` and builds
+  a fresh independent galaxy; `Quadrant.createQuadrant` also requires that
+  generator. `Domain.rnd` remains a process-wide generator passed into Program
+  rules. Prefer seeded `Random` instances in tests and account for shared array
+  references when changing game logic.
 - **Reference implementation:** `StarTrek/st.bas` is the original 1978 BASIC game.
   It is a behavioural reference only and is not compiled. This F# port is not
   guaranteed to match it; the README notes that bugs are known.
@@ -91,8 +95,9 @@ not see.
 ## Known hazards
 
 - **Shared mutable state and global randomness.** The sector arrays are mutated
-  in place and `Domain.rnd` is process-wide. Seeded or repeatable checks need the
-  state and random source controlled explicitly.
+  in place and `Domain.rnd` is still process-wide for Program rules. State
+  creation and several helpers accept a `Random`; seeded or repeatable checks
+  should use fresh states and controlled generators explicitly.
 - **The port has known correctness defects.** Do not assume an existing rule is
   right merely because it exists; compare changed game logic with the original
   BASIC and the relevant state transitions.

@@ -32,7 +32,7 @@ val getKlingons: state: State -> Klingon list
 
 val getStarbases: state: State -> Starbase list
 
-val createState: State
+val createState: random: System.Random -> State
 
 val currentQuadrant: state: State -> Quadrant
 

@@ -2,6 +2,7 @@
 
 open Domain
 open Sector
+open System
 
 type Quadrant =
     {
@@ -12,22 +13,22 @@ type Quadrant =
       Sectors: Sector array2d
     }
 
-let createQuadrant x y =
+let createQuadrant (random: Random) x y =
 
     let klingonCount =
-        match rnd.NextDouble() with
+        match random.NextDouble() with
             | x when x > 0.98 -> 3
             | x when x > 0.95 -> 2
             | x when x > 0.80 -> 1
             | _ -> 0
 
     let starBaseCount =
-        match rnd.NextDouble() with
+        match random.NextDouble() with
             | x when x > 0.96 -> 1
             | _ -> 0
 
     let starCount =
-        int  (rnd.NextDouble() * 7.98 + 1.01)
+        int  (random.NextDouble() * 7.98 + 1.01)
 
     let quadrant = {
         Quadrant.Starbases = starBaseCount
