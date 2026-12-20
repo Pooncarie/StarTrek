@@ -32,7 +32,7 @@ val getWarp: state: State -> (int * double) option
 
 val useShieldEnergy: state: State -> warpSpeed: int -> State
 
-val navigateQuadrant: state: State -> x: int -> y: int -> warpFactor: double -> State
+val navigateQuadrant: random: System.Random -> state: State -> x: int -> y: int -> warpFactor: double -> State
 
 val getDecimalPart: num: double -> double
 
@@ -48,11 +48,11 @@ val updateDocking: state: State -> State
 
 val klingonsShooting: random: System.Random -> state: State -> State
 
-val navigateSector: state: State -> course: double -> warpSpeed: int -> State
+val navigateSector: random: System.Random -> state: State -> course: double -> warpSpeed: int -> State
 
 val repairDamagedDevices: warpFactor: double -> enterprise: Enterprise -> Enterprise
 
-val navigate: state: State -> State
+val navigate: random: System.Random -> state: State -> State
 
 val longRangeScan: state: State -> State
 
@@ -60,13 +60,13 @@ val private getKlingonsDestroyed: random: System.Random -> state: State -> quadr
 
 val firePhasers: random: System.Random -> state: State -> State
 
-val photonTorpedoes: state: State -> State
+val photonTorpedoes: random: System.Random -> state: State -> State
 
 val shieldControl: state: State -> State
 
 val damageControl: state: State -> State
 
-val mainLoop: unit -> State
+val mainLoop: random: System.Random -> State
 
 val main: argv: string array -> int
 

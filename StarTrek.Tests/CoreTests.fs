@@ -45,7 +45,7 @@ let private captureOutput action =
 let private freshState () = State.createState (Random(20261220))
 
 let private runNavigate state input =
-    withInput input (fun () -> Program.navigate state)
+    withInput input (fun () -> Program.navigate (Random(20261220)) state)
 
 let private stateForWarp startQuadrant startSector energy shields =
     let state = freshState ()
@@ -477,7 +477,7 @@ let fractionalMovementTests =
     testList "Fractional navigation" [
         test "accumulates the fractional vector over the whole warp" {
             let state = stateForWarp (2, 2) (4, 4) 3000 0
-            let result = Program.navigateSector state 3.5 4
+            let result = Program.navigateSector (Random(20261220)) state 3.5 4
 
             Expect.equal result.CurrentSector (2, 0) "course 4.5 at warp 0.5 ends at zero-based sector (2,0)"
             Expect.equal result.Enterprise.SectorId (2, 0) "Enterprise SectorId should match the destination"
@@ -493,7 +493,7 @@ let fractionalMovementTests =
 
         test "uses both fractional components when they are not integers" {
             let state = stateForWarp (2, 2) (4, 4) 3000 0
-            let result = Program.navigateSector state 1.5 4
+            let result = Program.navigateSector (Random(20261220)) state 1.5 4
 
             Expect.equal result.CurrentSector (0, 6) "course 2.5 at warp 0.5 ends at zero-based sector (0,6)"
             Expect.equal result.Enterprise.SectorId (0, 6) "Enterprise SectorId should match the destination"
@@ -505,7 +505,7 @@ let photonTorpedoTests =
     testList "Photon torpedoes" [
         test "invalid course leaves resources and state unchanged" {
             let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (5, 5)
-            let result = withInput "0\n" (fun () -> Program.photonTorpedoes state)
+            let result = withInput "0\n" (fun () -> Program.photonTorpedoes (FixedRandom 0.5) state)
             Expect.equal result state "invalid course must not change state or trigger retaliation"
         }
 
@@ -517,7 +517,7 @@ let photonTorpedoTests =
                     { current with
                         Enterprise = { current.Enterprise with Torpedoes = 0 } }
 
-            let result = Program.photonTorpedoes state
+            let result = Program.photonTorpedoes (FixedRandom 0.5) state
             Expect.equal result state "an empty tube must not change state or trigger retaliation"
         }
 
@@ -529,13 +529,13 @@ let photonTorpedoTests =
                     { current with
                         Enterprise = { current.Enterprise with PhotonTubes = -1.0 } }
 
-            let result = Program.photonTorpedoes state
+            let result = Program.photonTorpedoes (FixedRandom 0.5) state
             Expect.equal result state "damaged tubes must not change state or trigger retaliation"
         }
 
         test "valid fractional shot follows the interpolated vector and consumes one torpedo" {
             let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (3, 2)
-            let result = withInput "4.5\n" (fun () -> Program.photonTorpedoes state)
+            let result = withInput "4.5\n" (fun () -> Program.photonTorpedoes (FixedRandom 0.5) state)
 
             Expect.equal result.Enterprise.Energy 2998 "a fired torpedo costs two energy"
             Expect.equal result.Enterprise.Torpedoes 9 "a fired torpedo consumes one torpedo"
@@ -554,7 +554,7 @@ let photonTorpedoTests =
             (State.currentQuadrant state).Sectors[3, 4] <- Sector.createStar (3, 4)
 
             let result, output =
-                captureOutput (fun () -> withInput "1\n" (fun () -> Program.photonTorpedoes state))
+                captureOutput (fun () -> withInput "1\n" (fun () -> Program.photonTorpedoes (FixedRandom 0.5) state))
 
             let hitCount =
                 output.Split("UNIT HIT ON ENTERPRISE", StringSplitOptions.None).Length - 1
@@ -593,7 +593,7 @@ let dockingTests =
 
         test "moving toward an adjacent starbase stops before it and docking preserves the base" {
             let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
-            let moved = Program.navigateSector state 6.0 1
+            let moved = Program.navigateSector (Random(20261220)) state 6.0 1
 
             Expect.equal moved.CurrentSector (3, 3) "the Enterprise should stop before entering the starbase cell"
 
@@ -610,7 +610,7 @@ let dockingTests =
         test "moving to another adjacent sector remains docked after the scan" {
             let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
             let docked, _ = captureOutput (fun () -> Program.updateDocking state)
-            let moved = Program.navigateSector docked 0.0 1
+            let moved = Program.navigateSector (Random(20261220)) docked 0.0 1
             let result, _ = captureOutput (fun () -> Program.shortRangeScan moved)
 
             Expect.equal result.CurrentSector (3, 4) "the Enterprise should move to the adjacent sector"
@@ -622,7 +622,7 @@ let dockingTests =
         test "moving away from the starbase clears the docked state" {
             let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
             let docked, _ = captureOutput (fun () -> Program.updateDocking state)
-            let moved = Program.navigateSector docked 2.0 1
+            let moved = Program.navigateSector (Random(20261220)) docked 2.0 1
             let result, _ = captureOutput (fun () -> Program.shortRangeScan moved)
 
             Expect.equal result.CurrentSector (2, 3) "the Enterprise should move away from the starbase"
@@ -1391,7 +1391,7 @@ let endingFlowTests =
 
         test "mainLoop returns the final state after resignation" {
             let result, output =
-                captureOutput (fun () -> withInput "XXX\n" (fun () -> Program.mainLoop ()))
+                captureOutput (fun () -> withInput "XXX\n" (fun () -> Program.mainLoop (Random(20261220))))
 
             Expect.equal result.EndOfGameReason (Some Endings.Quit) "resignation should return a Quit ending state"
             Expect.isTrue (output.Contains("THERE WERE")) "ending summary should be printed before returning"
@@ -1426,6 +1426,57 @@ let stateCreationTests =
             match second.Galaxy.Quadrants[0, 0].Sectors[0, 0] with
             | Sector.EmptySpace _ -> ()
             | _ -> failtest "mutating one state's galaxy must not change another state"
+        }
+    ]
+
+[<Tests>]
+let randomInjectionTests =
+    testList "Injected Random control" [
+        test "navigation uses the supplied generator for repairs and random damage" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { baseState with
+                    Enterprise = { baseState.Enterprise with WarpEngines = -0.2 } }
+
+            let result =
+                withInput "1\n0.2\n" (fun () -> Program.navigate (FixedRandom 0.0) state)
+
+            Expect.floatClose
+                Accuracy.high
+                result.Enterprise.WarpEngines
+                -1.0
+                "warp 0.2 repairs to zero, then the supplied generator's 0.0 roll triggers one point of damage"
+        }
+
+        test "photon torpedo retaliation uses the supplied generator" {
+            let makeState () =
+                let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (6, 6)
+                (State.currentQuadrant state).Sectors[3, 4] <- Sector.createStar (3, 4)
+                state
+
+            let lowRoll, _ =
+                captureOutput (fun () ->
+                    withInput "1\n" (fun () -> Program.photonTorpedoes (FixedRandom 0.0) (makeState ())))
+
+            let highRoll, _ =
+                captureOutput (fun () ->
+                    withInput "1\n" (fun () -> Program.photonTorpedoes (FixedRandom 0.9) (makeState ())))
+
+            Expect.equal lowRoll.Enterprise.ShieldEnergy 906 "0.0 roll should produce 94 shield damage"
+            Expect.equal highRoll.Enterprise.ShieldEnergy 864 "0.9 roll should produce 136 shield damage"
+        }
+
+        test "mainLoop with the same seed produces the same full game result" {
+            let play () =
+                let result, _ =
+                    captureOutput (fun () ->
+                        withInput "XXX\n" (fun () -> Program.mainLoop (Random(20261220))))
+                result
+
+            let first = play ()
+            let second = play ()
+            Expect.equal first second "same seed should reproduce galaxy, stardate, and ending state"
         }
     ]
 

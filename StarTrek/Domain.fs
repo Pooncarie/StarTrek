@@ -7,7 +7,6 @@ let maxSectors = maxQuadrants
 let quadrantRange = [ 0 .. maxQuadrants - 1 ]
 let sectorRange = [ 0 .. maxSectors - 1 ]
 
-let rnd = Random()
 let initialEnergy = 3000
 let initialShieldStrength = 0
 let initialTorpedoes = 10

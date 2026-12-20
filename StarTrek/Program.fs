@@ -407,7 +407,7 @@ let useShieldEnergy state warpSpeed =
 
     refreshCondition updatedState
 
-let navigateQuadrant state x y (warpFactor: double) =
+let navigateQuadrant (random: Random) state x y (warpFactor: double) =
     if
         fst state.CurrentQuadrant + x < 0
         || fst state.CurrentQuadrant + x > maxQuadrants - 1
@@ -428,7 +428,7 @@ let navigateQuadrant state x y (warpFactor: double) =
     else
         let newQuadrant = (fst state.CurrentQuadrant + x, snd state.CurrentQuadrant + y)
 
-        changeQuadrant rnd state newQuadrant
+        changeQuadrant random state newQuadrant
 
 let getDecimalPart num = num - Math.Truncate((double num))
 
@@ -492,7 +492,7 @@ let klingonsShooting (random: Random) state =
     else
         newState
 
-let navigateSector state course warpSpeed =
+let navigateSector (random: Random) state course warpSpeed =
     if warpSpeed <= 0 then
         state
     else
@@ -561,9 +561,9 @@ let navigateSector state course warpSpeed =
                             || snd newQuadrant < 0
                             || snd newQuadrant >= maxQuadrants
                         then
-                            Some(navigateQuadrant state quadrantDeltaX quadrantDeltaY 0.0)
+                            Some(navigateQuadrant random state quadrantDeltaX quadrantDeltaY 0.0)
                         else
-                            Some(changeQuadrant rnd state newQuadrant)
+                            Some(changeQuadrant random state newQuadrant)
                 else
                     let previousX = shipX
                     let previousY = shipY
@@ -605,29 +605,29 @@ let repairDamagedDevices (warpFactor: double) (enterprise: Enterprise) =
 
     repairedEnterprise
 
-let navigate state =
+let navigate (random: Random) state =
     let course = getCourse ()
 
     (* 2702 *)
     let klingonsFire state warpFactor =
-        moveKlingons rnd (currentQuadrant state)
-        let newState = klingonsShooting rnd state
+        moveKlingons random (currentQuadrant state)
+        let newState = klingonsShooting random state
 
         if newState.EndOfGameReason.IsSome then
             newState
         else
             let mutable enterprise = repairDamagedDevices warpFactor newState.Enterprise
 
-            if rnd.NextDouble() <= 0.2 then
-                let device = fnr rnd
+            if random.NextDouble() <= 0.2 then
+                let device = fnr random
 
-                if rnd.NextDouble() < 0.6 then
+                if random.NextDouble() < 0.6 then
                     let v = getDevice enterprise device
-                    enterprise <- setDevice enterprise device (v - (rnd.NextDouble() * 5.0 + 1.0))
+                    enterprise <- setDevice enterprise device (v - (random.NextDouble() * 5.0 + 1.0))
                     printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} DAMAGED"
                 else
                     let v = getDevice enterprise device
-                    enterprise <- setDevice enterprise device (v + (rnd.NextDouble() * 3.0 + 1.0))
+                    enterprise <- setDevice enterprise device (v + (random.NextDouble() * 3.0 + 1.0))
                     printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} STATE OF REPAIR IMPROVED"
                     printfn ""
 
@@ -660,7 +660,7 @@ let navigate state =
                     { s1 with
                         EndOfGameReason = Some Endings.TooLong }
                 else
-                    s1 <- navigateSector s1 course warpSpeed
+                    s1 <- navigateSector random s1 course warpSpeed
                     let movedState = useShieldEnergy s1 warpSpeed
 
                     if movedState.EndOfGameReason.IsSome then
@@ -784,7 +784,7 @@ let firePhasers (random: Random) state =
                 shortRangeScan afterVolley
 
 (* 4700 *)
-let photonTorpedoes state =
+let photonTorpedoes (random: Random) state =
     let getCourse () : double option =
         let courseError = [ ""; "ENSIGN CHEKOV REPORTS, 'INCORRECT COURSE DATA, SIR!'"; "" ]
 
@@ -884,7 +884,7 @@ let photonTorpedoes state =
                         Torpedoes = state.Enterprise.Torpedoes - 1 } }
             |> refreshCondition
 
-        let afterVolley = klingonsShooting rnd s1
+        let afterVolley = klingonsShooting random s1
 
         if afterVolley.EndOfGameReason.IsSome then
             afterVolley
@@ -982,11 +982,11 @@ let damageControl state : State =
                 printList (getDamage repairedEnterprise)
                 repairedState
 
-let mainLoop () =
+let mainLoop (random: Random) =
     let menu =
         [ { Command = "NAV"
             Text = "TO SET COURSE"
-            Function = navigate
+            Function = navigate random
             Exit = false }
           { Command = "SRS"
             Text = "FOR SHORT RANGE SENSOR SCAN"
@@ -998,11 +998,11 @@ let mainLoop () =
             Exit = false }
           { Command = "PHA"
             Text = "TO FIRE PHASERS"
-            Function = firePhasers rnd
+            Function = firePhasers random
             Exit = false }
           { Command = "TOR"
             Text = "TO FIRE PHOTON TORPEDOES"
-            Function = photonTorpedoes
+            Function = photonTorpedoes random
             Exit = false }
           { Command = "SHE"
             Text = "FOR SHIELD CONTROL"
@@ -1049,7 +1049,7 @@ let mainLoop () =
         | Some _ -> endOfGame nextState
         | None -> runGame nextState
 
-    startGame rnd (createState rnd)
+    startGame random (createState random)
     |> shortRangeScan
     |> runGame
 
@@ -1057,9 +1057,10 @@ let mainLoop () =
 [<EntryPoint>]
 let main argv =
     printList (drawEnterprise ())
+    let random = Random()
 
     try
-        let finalState = mainLoop ()
+        let finalState = mainLoop random
 
         match finalState.EndOfGameReason with
         | Some Endings.Won

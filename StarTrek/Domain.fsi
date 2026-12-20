@@ -9,8 +9,6 @@ val quadrantRange: int list
 
 val sectorRange: int list
 
-val rnd: Random
-
 val initialEnergy: int
 
 val initialShieldStrength: int

@@ -56,11 +56,11 @@ will act on it confidently.
   Match the surrounding code `⟨decide: adopt a formatter⟩`.
 - **Game state and effects:** `State` and `Galaxy` are passed explicitly and are
   mostly immutable records, but `Quadrant.Sectors` is a mutable `array2d` updated
-  in place during play. `State.createState` takes an explicit `Random` and builds
-  a fresh independent galaxy; `Quadrant.createQuadrant` also requires that
-  generator. `Domain.rnd` remains a process-wide generator passed into Program
-  rules. Prefer seeded `Random` instances in tests and account for shared array
-  references when changing game logic.
+  in place during play. Randomness is injected explicitly: `State.createState`,
+  `Quadrant.createQuadrant`, navigation, combat, and `mainLoop` take a `Random`.
+  There is no global random generator; `main` creates one per session. Pass a
+  seeded `Random` in tests and account for shared array references when changing
+  game logic.
 - **Reference implementation:** `StarTrek/st.bas` is the original 1978 BASIC game.
   It is a behavioural reference only and is not compiled. This F# port is not
   guaranteed to match it; the README notes that bugs are known.
@@ -94,10 +94,10 @@ not see.
 
 ## Known hazards
 
-- **Shared mutable state and global randomness.** The sector arrays are mutated
-  in place and `Domain.rnd` is still process-wide for Program rules. State
-  creation and several helpers accept a `Random`; seeded or repeatable checks
-  should use fresh states and controlled generators explicitly.
+- **Shared mutable state and explicit randomness.** The sector arrays are
+  mutated in place. Game paths take a `Random` explicitly; reuse of a generator
+  advances its sequence, so seeded checks should use fresh states and controlled
+  generators for repeatable results.
 - **The port has known correctness defects.** Do not assume an existing rule is
   right merely because it exists; compare changed game logic with the original
   BASIC and the relevant state transitions.
