@@ -157,29 +157,33 @@ let private validNav (state : State)  =
     ]
 
 let computer (state : State) =
-    let menu =
-        [
-            { Key = "1"; Text = "STATUS REPORT"; Function = computerStatusReport; Exit = false }
-            { Key = "2"; Text = "PHOTON TORPEDO DATA"; Function = computerPhotonTorpedoData; Exit = false }
-            { Key = "3"; Text = "STARBASE NAV DATA"; Function = computerStarbaseData; Exit = false }
-            { Key = "4"; Text = "DIRECTION/DISTANCE CALCULATOR"; Function = directionDistanceCalculator; Exit = false }
-            { Key = "5"; Text = "GALAXY MAP"; Function = galaxyMap; Exit = false }
-            { Key = "6"; Text = "NAVIGATION DIRECTIONS"; Function = validNav; Exit = false }
-            { Key = "7"; Text = "EXIT LIBRARY-COMPUTER"; Function = (fun state -> [""]); Exit = true }
-        ]
+    if state.Enterprise.LibraryComputer < 0 then
+        printfn "COMPUTER DISABLED"
+        state
+    else
+        let menu =
+            [
+                { Key = "1"; Text = "STATUS REPORT"; Function = computerStatusReport; Exit = false }
+                { Key = "2"; Text = "PHOTON TORPEDO DATA"; Function = computerPhotonTorpedoData; Exit = false }
+                { Key = "3"; Text = "STARBASE NAV DATA"; Function = computerStarbaseData; Exit = false }
+                { Key = "4"; Text = "DIRECTION/DISTANCE CALCULATOR"; Function = directionDistanceCalculator; Exit = false }
+                { Key = "5"; Text = "GALAXY MAP"; Function = galaxyMap; Exit = false }
+                { Key = "6"; Text = "NAVIGATION DIRECTIONS"; Function = validNav; Exit = false }
+                { Key = "7"; Text = "EXIT LIBRARY-COMPUTER"; Function = (fun state -> [""]); Exit = true }
+            ]
 
-    let printList (lst : string list) =
-        lst |> List.iter(fun line -> printfn "%s" line)
+        let printList (lst : string list) =
+            lst |> List.iter(fun line -> printfn "%s" line)
 
-    let mutable isOk = true
+        let mutable isOk = true
 
-    while isOk do
-        let cmd = inputValidMenuOption2 "COMPUTER ACTIVE AND AWAITING COMMAND? " menu
-        match cmd.Exit with
-        | true -> isOk <- false; ();
-        | false -> 
-            let lst = cmd.Function state
-            printList lst
-            ()
+        while isOk do
+            let cmd = inputValidMenuOption2 "COMPUTER ACTIVE AND AWAITING COMMAND? " menu
+            match cmd.Exit with
+            | true -> isOk <- false; ();
+            | false ->
+                let lst = cmd.Function state
+                printList lst
+                ()
 
-    state
+        state

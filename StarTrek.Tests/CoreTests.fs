@@ -785,6 +785,34 @@ let sensorTests =
     ]
 
 [<Tests>]
+let computerTests =
+    testList "Library computer" [
+        test "damaged library computer cannot be activated" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 3000 0
+                |> fun current ->
+                    { current with
+                        Enterprise = { current.Enterprise with LibraryComputer = -1.0 } }
+
+            let result, output = captureOutput (fun () -> Computer.computer state)
+
+            Expect.isTrue (output.Contains("COMPUTER DISABLED")) "disabled message should be printed"
+            Expect.isFalse (output.Contains("COMPUTER ACTIVE AND AWAITING COMMAND")) "computer must not prompt for commands"
+            Expect.equal result state "state should remain intact when the computer is disabled"
+        }
+
+        test "working library computer still accepts an exit command" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let result, output =
+                captureOutput (fun () -> withInput "7\n" (fun () -> Computer.computer state))
+
+            Expect.isTrue (output.Contains("COMPUTER ACTIVE AND AWAITING COMMAND")) "working computer should prompt"
+            Expect.equal result state "exiting the computer should preserve state"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {
