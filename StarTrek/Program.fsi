@@ -50,6 +50,8 @@ val klingonsShooting: random: System.Random -> state: State -> State
 
 val navigateSector: state: State -> course: double -> warpSpeed: int -> State
 
+val repairDamagedDevices: warpFactor: double -> enterprise: Enterprise -> Enterprise
+
 val navigate: state: State -> State
 
 val longRangeScan: state: State -> State

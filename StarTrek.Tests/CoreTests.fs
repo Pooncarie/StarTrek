@@ -739,6 +739,47 @@ let fatalEnergyTests =
     ]
 
 [<Tests>]
+let deviceRepairTests =
+    testList "Sublight device repairs" [
+        test "sublight warp repairs damaged devices by the fractional warp factor" {
+            let damaged =
+                Enterprise.createEnterprise (0, 0)
+                |> fun enterprise -> Enterprise.setDevice enterprise 1 -1.0
+                |> fun enterprise -> Enterprise.setDevice enterprise 2 -1.0
+
+            let repaired = Program.repairDamagedDevices 0.2 damaged
+
+            Expect.floatClose Accuracy.high repaired.WarpEngines -0.8 "warp 0.2 should add 0.2 to Warp Engines"
+            Expect.floatClose Accuracy.high repaired.ShortRangeSensors -0.8 "every damaged device should receive the fractional repair"
+            Expect.equal repaired.PhaserControl 0.0 "undamaged devices should not be increased"
+        }
+
+        test "repairs snap values between negative 0.1 and zero to negative 0.1" {
+            let damaged =
+                Enterprise.createEnterprise (0, 0)
+                |> fun enterprise -> Enterprise.setDevice enterprise 1 -0.05
+
+            let repaired, output =
+                captureOutput (fun () -> Program.repairDamagedDevices 0.02 damaged)
+
+            Expect.floatClose Accuracy.high repaired.WarpEngines -0.1 "near-zero repair progress should be clamped to -0.1"
+            Expect.isFalse (output.Contains("WARP ENGINES REPAIR COMPLETED")) "a device still below zero must not be reported complete"
+        }
+
+        test "reaching zero through sublight repair reports completion" {
+            let damaged =
+                Enterprise.createEnterprise (0, 0)
+                |> fun enterprise -> Enterprise.setDevice enterprise 1 -0.5
+
+            let repaired, output =
+                captureOutput (fun () -> Program.repairDamagedDevices 0.5 damaged)
+
+            Expect.floatClose Accuracy.high repaired.WarpEngines 0.0 "fractional repair should bring the device to zero"
+            Expect.isTrue (output.Contains("WARP ENGINES REPAIR COMPLETED")) "zero is repaired and should report completion"
+        }
+    ]
+
+[<Tests>]
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {

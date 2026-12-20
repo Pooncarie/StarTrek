@@ -590,26 +590,31 @@ let navigateSector state course warpSpeed =
         | Some finishedState -> finishedState
         | None -> moveEnterpriseTo state (int shipX, int shipY)
 
+let repairDamagedDevices (warpFactor: double) (enterprise: Enterprise) =
+    let repairIncrement = if warpFactor >= 1.0 then 1.0 else warpFactor
+    let mutable repairedEnterprise = enterprise
+
+    for i in [ 1..8 ] do
+        if getDevice repairedEnterprise i < 0 then
+            repairedEnterprise <- setDevice repairedEnterprise i repairIncrement
+            let v = getDevice repairedEnterprise i
+
+            if v > -0.1 && v < 0 then
+                repairedEnterprise <- setDevice repairedEnterprise i (-0.1 - v)
+
+            if getDevice repairedEnterprise i >= 0 then
+                printfn $"DAMAGE CONTROL REPORT {getDeviceName i} REPAIR COMPLETED"
+
+    repairedEnterprise
+
 let navigate state =
     let course = getCourse ()
 
     (* 2702 *)
-    let klingonsFire state warpSpeed =
+    let klingonsFire state warpFactor =
         moveKlingons rnd (currentQuadrant state)
         let newState = klingonsShooting rnd state
-        let mutable enterprise = newState.Enterprise
-        let d6 = if warpSpeed >= 1 then 1 else warpSpeed
-
-        for i in [ 1..8 ] do
-            if getDevice enterprise i < 0 then
-                enterprise <- setDevice enterprise i d6
-                let v = getDevice enterprise i
-
-                if v > -0.1 && v < 0 then
-                    enterprise <- setDevice enterprise i -0.1
-
-                if getDevice enterprise i > 0 then
-                    printfn $"DAMAGE CONTROL REPORT {getDeviceName i} REPAIR COMPLETED"
+        let mutable enterprise = repairDamagedDevices warpFactor newState.Enterprise
 
         if rnd.NextDouble() <= 0.2 then
             let device = fnr rnd
@@ -637,7 +642,7 @@ let navigate state =
         | None -> state
         | Some warp ->
             let (warpSpeed, warpFactor) = warp
-            let mutable s1 = klingonsFire state (int warpSpeed)
+            let mutable s1 = klingonsFire state warpFactor
 
             let mutable t8 = 1.0
 
