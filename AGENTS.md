@@ -35,17 +35,24 @@ will act on it confidently.
 - **Tests:** `StarTrek.Tests\StarTrek.Tests.fsproj` is an Expecto console-runner
   project targeting `net11.0` and referencing the game project. Run
   `dotnet run --project StarTrek.Tests\StarTrek.Tests.fsproj`. `dotnet test` does
-  not discover these tests and is not verification here.
-- **Entry point:** `StarTrek/Program.fs` (`main`) is an interactive console game
-  loop. Input comes from standard input and output goes to the console. Game
-  endings are returned as `State.EndOfGameReason`; `main` chooses the process
-  exit code (`0` for Won/Quit or end-of-input, `1` for other endings).
-- **Source layout:** 15 `.fs` modules, each with a matching `.fsi` signature file.
+  not discover these tests and is not verification here. `CoreTests.fs` covers
+  game rules and `BotTests.fs` covers policy, CLI parsing, and seeded self-play.
+- **Entry point:** `StarTrek/App.fs` (`main`) chooses interactive or bot mode.
+  `StarTrek/Program.fs` (`mainLoop`) is the interactive console game loop. Input
+  comes from standard input and output goes to the console. Game endings are
+  returned as `State.EndOfGameReason`; `App` chooses the process exit code (`0`
+  for Won/Quit or end-of-input, `1` for other endings, `2` for bad arguments).
+- **Bot:** `StarTrek/App.fs --ai` starts the rule-based player. `Bot.fs` is the
+  pure observation/decision module, `BotRunner.fs` executes decisions through
+  the existing Program rules, and `--seed`, `--max-turns`, and `--trace` are
+  supported. AI mode prints each decision before normal game output.
+- **Source layout:** 18 `.fs` modules, each with a matching `.fsi` signature file.
   Compile order in `StarTrek/StarTrek.fsproj` is significant: `Domain`,
   `Enterprise`, `Klingon`, `Star`, `EmptySpace`, `Starbase`, `Sector`, `Quadrant`,
-  `State`, `QuadrantNames`, `Input`, `Menu`, `Menu2`, `Computer`, `Program`.
-  `Program.fs` holds the main game rules and loop; `Computer.fs` holds the
-  library-computer commands.
+  `State`, `QuadrantNames`, `Input`, `Menu`, `Menu2`, `Computer`, `Bot`,
+  `Program`, `BotRunner`, `App`. `Program.fs` holds the main game rules and human
+  loop, `Computer.fs` the library-computer commands, and the final three own the
+  bot policy, execution/CLI, and entry point.
 - **F# structure:** update a module's `.fsi` whenever its public surface changes.
   A new file needs both entries in the project file, in dependency order.
 - **Dependencies:** the game project has no `PackageReference`s and uses only the
@@ -68,7 +75,9 @@ will act on it confidently.
   at `e117226`; `master` tracks `origin/master`. `origin` is
   `https://github.com/Pooncarie/StarTrek`.
 - **Working directory:** the game does not read configuration or data files at
-  runtime; its state is in memory. Console input is read through `Input.readLine`.
+  runtime; its state is in memory. Human console input is read through
+  `Input.readLine`. Bot mode supplies follow-up answers through temporary
+  in-memory console input and restores the original input afterwards.
 
 ---
 

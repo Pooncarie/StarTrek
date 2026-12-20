@@ -1,4 +1,6 @@
-﻿(*
+﻿module Program
+
+(*
 10 REM SUPER STARTREK - MAY 16,1978 - REQUIRES 24K MEMORY
 30 REM
 40 REM ****        **** STAR TREK ****        ****
@@ -111,6 +113,19 @@ let checkForFatalErrors state =
     if state.EndOfGameReason.IsNone && hasFatalEnergyState state then
         { state with
             EndOfGameReason = Some Endings.FatalError }
+    else
+        state
+
+let resolveTurnEnd state =
+    let state =
+        if state.EndOfGameReason.IsNone && state.TotalKlingons = 0 then
+            { state with
+                EndOfGameReason = Some Endings.Won }
+        else
+            state
+
+    if state.EndOfGameReason.IsNone then
+        checkForFatalErrors state
     else
         state
 
@@ -1032,18 +1047,7 @@ let mainLoop (random: Random) =
             else
                 cmd.Function state
 
-        let nextState =
-            if nextState.EndOfGameReason.IsNone && nextState.TotalKlingons = 0 then
-                { nextState with
-                    EndOfGameReason = Some Endings.Won }
-            else
-                nextState
-
-        let nextState =
-            if nextState.EndOfGameReason.IsNone then
-                checkForFatalErrors nextState
-            else
-                nextState
+        let nextState = resolveTurnEnd nextState
 
         match nextState.EndOfGameReason with
         | Some _ -> endOfGame nextState
@@ -1052,20 +1056,3 @@ let mainLoop (random: Random) =
     startGame random (createState random)
     |> shortRangeScan
     |> runGame
-
-
-[<EntryPoint>]
-let main argv =
-    printList (drawEnterprise ())
-    let random = Random()
-
-    try
-        let finalState = mainLoop random
-
-        match finalState.EndOfGameReason with
-        | Some Endings.Won
-        | Some Endings.Quit -> 0
-        | Some _ -> 1
-        | None -> 0
-    with :? System.IO.EndOfStreamException ->
-        0

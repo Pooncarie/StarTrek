@@ -18,6 +18,8 @@ val endOfGame: state: State -> State
 
 val checkForFatalErrors: state: State -> State
 
+val resolveTurnEnd: state: State -> State
+
 val shortRangeScan: state: State -> State
 
 val changeQuadrant: random: System.Random -> state: State -> int * int -> State
@@ -67,7 +69,3 @@ val shieldControl: state: State -> State
 val damageControl: state: State -> State
 
 val mainLoop: random: System.Random -> State
-
-val main: argv: string array -> int
-
-

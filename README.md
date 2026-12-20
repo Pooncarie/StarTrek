@@ -26,6 +26,29 @@ dotnet run --project StarTrek\StarTrek.fsproj
 
 The game is played interactively in the console. Enter commands at the `COMMAND?` prompt.
 
+### Watch the bot
+
+A small deterministic rule-based bot can play the game for you. Each decision is printed before the normal game output, so you can watch the turns unfold:
+
+```powershell
+dotnet run --project StarTrek\StarTrek.fsproj -- --ai
+```
+
+Bot options:
+
+| Option | Effect |
+| --- | --- |
+| `--seed N` | Seed the game's random generator for a repeatable game |
+| `--max-turns N` | Stop after `N` bot decisions (default `1000`) |
+| `--trace` | Print extra state details for each bot decision |
+| `--help` | Show command-line help |
+
+For example, to watch a seeded game with extra decision details:
+
+```powershell
+dotnet run --project StarTrek\StarTrek.fsproj -- --ai --seed 42 --trace
+```
+
 ## Test
 
 Run the Expecto suite with:
@@ -56,10 +79,13 @@ Entered commands are trimmed and case-insensitive. The library computer provides
 
 - `StarTrek/StarTrek.fsproj` — the F# console game executable.
 - `StarTrek/Program.fs` — game loop, commands, navigation, combat, docking, and scoring rules.
+- `StarTrek/Bot.fs` — pure rule-based bot observation, memory, and decision policy.
+- `StarTrek/BotRunner.fs` — executes bot actions through the game rules and prints the visible transcript.
+- `StarTrek/App.fs` — command-line parsing, interactive/bot mode selection, and process exit codes.
 - `StarTrek/State.fs`, `Quadrant.fs`, `Sector.fs`, `Enterprise.fs`, `Klingon.fs`, `Star.fs`, `Starbase.fs`, `EmptySpace.fs` — game state and domain types.
 - `StarTrek/Computer.fs` — library-computer commands.
 - `StarTrek/Input.fs`, `Menu.fs`, `Menu2.fs` — console input and menu handling.
-- `StarTrek.Tests/StarTrek.Tests.fsproj` — Expecto regression tests for game rules.
+- `StarTrek.Tests/StarTrek.Tests.fsproj` — Expecto regression tests for game rules, bot policy, and command-line parsing.
 - `StarTrek/st.bas` — the original BASIC source, kept as a behavioural reference and not compiled.
 - `AGENTS.md` and `FSHARP.md` — development guidelines and verified project facts for contributors.
 

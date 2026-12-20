@@ -36,8 +36,14 @@
     <Compile Include="Menu2.fs" />
     <Compile Include="Computer.fsi" />
     <Compile Include="Computer.fs" />
+    <Compile Include="Bot.fsi" />
+    <Compile Include="Bot.fs" />
     <Compile Include="Program.fsi" />
     <Compile Include="Program.fs" />
+    <Compile Include="BotRunner.fsi" />
+    <Compile Include="BotRunner.fs" />
+    <Compile Include="App.fsi" />
+    <Compile Include="App.fs" />
   </ItemGroup>
 
 </Project>
