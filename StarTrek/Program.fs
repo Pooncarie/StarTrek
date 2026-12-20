@@ -98,7 +98,6 @@ let getEndOfGameText state =
 
 let endOfGame state =
     printList (getEndOfGameText state)
-    Environment.Exit(0)
     state
 
 let hasFatalEnergyState state =
@@ -109,11 +108,11 @@ let hasFatalEnergyState state =
     || (enterprise.Energy <= 10 && enterprise.ShieldControl < 0.0)
 
 let checkForFatalErrors state =
-    if hasFatalEnergyState state then
-        endOfGame
-            { state with
-                EndOfGameReason = Some Endings.FatalError }
-        |> ignore
+    if state.EndOfGameReason.IsNone && hasFatalEnergyState state then
+        { state with
+            EndOfGameReason = Some Endings.FatalError }
+    else
+        state
 
 let getCondition state =
     let quadrant = currentQuadrant state
@@ -376,15 +375,10 @@ let getWarp state : (int * double) option =
         else
             printfn $"ENGINEERING REPORTS 'INSUFFICIENT ENERGY AVAILABLE FOR MANEUVERING AT WARP {warpFactor}!'"
 
-            let e = state.Enterprise
+            if not (hasFatalEnergyState state) then
+                printfn
+                    $"DEFLECTOR CONTROL ROOM ACKNOWLEDGES {state.Enterprise.ShieldEnergy} UNITS OF ENERGY PRESENTLY DEPLOYED TO SHIELDS."
 
-            if e.ShieldEnergy < n - e.Energy || e.ShieldControl < 0 then
-                checkForFatalErrors state
-
-            printfn
-                $"DEFLECTOR CONTROL ROOM ACKNOWLEDGES {state.Enterprise.ShieldEnergy} UNITS OF ENERGY PRESENTLY DEPLOYED TO SHIELDS."
-
-            checkForFatalErrors state
             None
     else if warpFactor = 0.0 then
         None
@@ -443,6 +437,7 @@ let klingonsShooting (random: Random) state =
     let quadrant = currentQuadrant state
     let mutable shieldUnits = state.Enterprise.ShieldEnergy
     let mutable enterprise = state.Enterprise
+    let mutable destroyed = false
 
     if quadrant.Klingons > 0 then
         if state.Enterprise.IsDocked then
@@ -451,7 +446,7 @@ let klingonsShooting (random: Random) state =
             quadrant.Sectors
             |> Array2D.iteri (fun i j sector ->
                 match sector with
-                | Klingon k ->
+                | Klingon k when not destroyed ->
                     let distance =
                         Computer.getDistance
                             (double (fst k.SectorId - fst state.CurrentSector))
@@ -480,20 +475,22 @@ let klingonsShooting (random: Random) state =
                                 enterprise <- setDevice enterprise r1 -v
                                 printfn $"DAMAGE CONTROL REPORTS '{getDeviceName r1} DAMAGED BY THE HIT'"
                     else
-                        endOfGame
-                            { state with
-                                EndOfGameReason = Some Endings.NoEnergy }
-                        |> ignore
-
-                        ()
+                        destroyed <- true
 
                 | _ -> ())
 
-    { state with
-        Enterprise =
-            { enterprise with
-                ShieldEnergy = shieldUnits } }
-    |> refreshCondition
+    let newState =
+        { state with
+            Enterprise =
+                { enterprise with
+                    ShieldEnergy = shieldUnits } }
+        |> refreshCondition
+
+    if destroyed then
+        { newState with
+            EndOfGameReason = Some Endings.NoEnergy }
+    else
+        newState
 
 let navigateSector state course warpSpeed =
     if warpSpeed <= 0 then
@@ -615,23 +612,27 @@ let navigate state =
     let klingonsFire state warpFactor =
         moveKlingons rnd (currentQuadrant state)
         let newState = klingonsShooting rnd state
-        let mutable enterprise = repairDamagedDevices warpFactor newState.Enterprise
 
-        if rnd.NextDouble() <= 0.2 then
-            let device = fnr rnd
+        if newState.EndOfGameReason.IsSome then
+            newState
+        else
+            let mutable enterprise = repairDamagedDevices warpFactor newState.Enterprise
 
-            if rnd.NextDouble() < 0.6 then
-                let v = getDevice enterprise device
-                enterprise <- setDevice enterprise device (v - (rnd.NextDouble() * 5.0 + 1.0))
-                printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} DAMAGED"
-            else
-                let v = getDevice enterprise device
-                enterprise <- setDevice enterprise device (v + (rnd.NextDouble() * 3.0 + 1.0))
-                printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} STATE OF REPAIR IMPROVED"
-                printfn ""
+            if rnd.NextDouble() <= 0.2 then
+                let device = fnr rnd
 
-        { newState with
-            Enterprise = enterprise }
+                if rnd.NextDouble() < 0.6 then
+                    let v = getDevice enterprise device
+                    enterprise <- setDevice enterprise device (v - (rnd.NextDouble() * 5.0 + 1.0))
+                    printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} DAMAGED"
+                else
+                    let v = getDevice enterprise device
+                    enterprise <- setDevice enterprise device (v + (rnd.NextDouble() * 3.0 + 1.0))
+                    printfn $"DAMAGE CONTROL REPORT: {getDeviceName device} STATE OF REPAIR IMPROVED"
+                    printfn ""
+
+            { newState with
+                Enterprise = enterprise }
 
     match course with
     | None -> state
@@ -640,27 +641,32 @@ let navigate state =
         printfn ""
 
         match warp with
-        | None -> state
+        | None -> checkForFatalErrors state
         | Some warp ->
             let (warpSpeed, warpFactor) = warp
             let mutable s1 = klingonsFire state warpFactor
 
-            let mutable t8 = 1.0
+            if s1.EndOfGameReason.IsSome then
+                s1
+            else
+                let mutable t8 = 1.0
 
-            if warpFactor < 1 then
-                t8 <- double (int (10.0 * warpFactor)) / 10.0
+                if warpFactor < 1 then
+                    t8 <- double (int (10.0 * warpFactor)) / 10.0
 
-            s1 <- { s1 with StarDate = s1.StarDate + t8 }
+                s1 <- { s1 with StarDate = s1.StarDate + t8 }
 
-            if s1.StarDate > s1.StartedOnStardate + double s1.NumberOfStarDays then
-                s1 <-
-                    endOfGame
-                        { s1 with
-                            EndOfGameReason = Some Endings.TooLong }
+                if s1.StarDate > s1.StartedOnStardate + double s1.NumberOfStarDays then
+                    { s1 with
+                        EndOfGameReason = Some Endings.TooLong }
+                else
+                    s1 <- navigateSector s1 course warpSpeed
+                    let movedState = useShieldEnergy s1 warpSpeed
 
-            s1 <- navigateSector s1 course warpSpeed
-
-            shortRangeScan (useShieldEnergy s1 warpSpeed)
+                    if movedState.EndOfGameReason.IsSome then
+                        movedState
+                    else
+                        shortRangeScan movedState
 
 let longRangeScan state =
     let getQuadrant state qadrantId : Quadrant option =
@@ -770,7 +776,12 @@ let firePhasers (random: Random) state =
                             Energy = state.Enterprise.Energy - int energyUsed } }
                 |> refreshCondition
 
-            shortRangeScan (klingonsShooting random s1)
+            let afterVolley = klingonsShooting random s1
+
+            if afterVolley.EndOfGameReason.IsSome then
+                afterVolley
+            else
+                shortRangeScan afterVolley
 
 (* 4700 *)
 let photonTorpedoes state =
@@ -873,7 +884,12 @@ let photonTorpedoes state =
                         Torpedoes = state.Enterprise.Torpedoes - 1 } }
             |> refreshCondition
 
-        shortRangeScan (klingonsShooting rnd s1)
+        let afterVolley = klingonsShooting rnd s1
+
+        if afterVolley.EndOfGameReason.IsSome then
+            afterVolley
+        else
+            shortRangeScan afterVolley
     else
         state
 
@@ -1002,7 +1018,7 @@ let mainLoop () =
             Exit = false }
           { Command = "XXX"
             Text = "TO RESIGN YOUR COMMAND"
-            Function = endOfGame
+            Function = id
             Exit = true } ]
 
     let rec runGame state =
@@ -1016,14 +1032,22 @@ let mainLoop () =
             else
                 cmd.Function state
 
-        if nextState.TotalKlingons = 0 then
-            endOfGame
+        let nextState =
+            if nextState.EndOfGameReason.IsNone && nextState.TotalKlingons = 0 then
                 { nextState with
                     EndOfGameReason = Some Endings.Won }
-            |> ignore
-        else
-            checkForFatalErrors nextState
-            runGame nextState
+            else
+                nextState
+
+        let nextState =
+            if nextState.EndOfGameReason.IsNone then
+                checkForFatalErrors nextState
+            else
+                nextState
+
+        match nextState.EndOfGameReason with
+        | Some _ -> endOfGame nextState
+        | None -> runGame nextState
 
     startGame rnd createState
     |> shortRangeScan
@@ -1035,9 +1059,12 @@ let main argv =
     printList (drawEnterprise ())
 
     try
-        while true do
-            mainLoop ()
+        let finalState = mainLoop ()
 
-        0
+        match finalState.EndOfGameReason with
+        | Some Endings.Won
+        | Some Endings.Quit -> 0
+        | Some _ -> 1
+        | None -> 0
     with :? System.IO.EndOfStreamException ->
         0

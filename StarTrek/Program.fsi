@@ -16,7 +16,7 @@ val startGameText: state: State -> newState: State -> string list
 
 val endOfGame: state: State -> State
 
-val checkForFatalErrors: state: State -> unit
+val checkForFatalErrors: state: State -> State
 
 val shortRangeScan: state: State -> State
 
@@ -66,7 +66,7 @@ val shieldControl: state: State -> State
 
 val damageControl: state: State -> State
 
-val mainLoop: unit -> unit
+val mainLoop: unit -> State
 
 val main: argv: string array -> int
 

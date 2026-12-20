@@ -1336,6 +1336,64 @@ let endGameTests =
     ]
 
 [<Tests>]
+let endingFlowTests =
+    testList "Game-ending flow" [
+        test "endOfGame prints the summary and returns the state without exiting" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { baseState with
+                    StarDate = 2050.0
+                    EndOfGameReason = Some Won }
+
+            let result, output = captureOutput (fun () -> Program.endOfGame state)
+
+            Expect.equal result state "ending state should be returned to the caller"
+            Expect.isTrue (output.Contains("CONGRATULATIONS, CAPTAIN")) "ending summary should be printed"
+            Expect.isTrue (output.Contains("IT IS STARDATE")) "ending summary should include the stardate"
+        }
+
+        test "checkForFatalErrors marks a fatal state instead of exiting" {
+            let state = stateForWarp (2, 2) (3, 3) 5 0
+            let result = Program.checkForFatalErrors state
+            Expect.equal result.EndOfGameReason (Some Endings.FatalError) "low energy state should be marked FatalError"
+        }
+
+        test "checkForFatalErrors leaves a safe state unchanged" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+            let result = Program.checkForFatalErrors state
+            Expect.equal result.EndOfGameReason None "safe state should not receive an ending reason"
+        }
+
+        test "Klingon fire that depletes shields returns NoEnergy" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 50 |> addKlingonAt (4, 3)
+            let result, _ = captureOutput (fun () -> Program.klingonsShooting (FixedRandom 0.0) state)
+            Expect.equal result.EndOfGameReason (Some Endings.NoEnergy) "destroyed Enterprise should be marked NoEnergy"
+        }
+
+        test "exceeding the mission deadline returns TooLong without exiting" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { baseState with
+                    StartedOnStardate = 2000.0
+                    NumberOfStarDays = 25
+                    StarDate = 2024.8 }
+
+            let result = runNavigate state "1\n0.5\n"
+            Expect.equal result.EndOfGameReason (Some Endings.TooLong) "passing the deadline should mark the state TooLong"
+        }
+
+        test "mainLoop returns the final state after resignation" {
+            let result, output =
+                captureOutput (fun () -> withInput "XXX\n" (fun () -> Program.mainLoop ()))
+
+            Expect.equal result.EndOfGameReason (Some Endings.Quit) "resignation should return a Quit ending state"
+            Expect.isTrue (output.Contains("THERE WERE")) "ending summary should be printed before returning"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {

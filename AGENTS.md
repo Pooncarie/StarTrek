@@ -90,17 +90,12 @@ not see.
 
 ## Known hazards
 
-- **Game-over exits the process.** `Program.endOfGame` calls
-  `Environment.Exit(0)`. Directly invoking a game-ending path from a test runner
-  or F# Interactive session terminates that host.
 - **Shared mutable state and global randomness.** The sector arrays are mutated
   in place and `Domain.rnd` is process-wide. Seeded or repeatable checks need the
   state and random source controlled explicitly.
 - **The port has known correctness defects.** Do not assume an existing rule is
   right merely because it exists; compare changed game logic with the original
   BASIC and the relevant state transitions.
-- **Console input assumes a line is available.** `Input.readLine` calls `Trim` on
-  the result of `Console.ReadLine`, so end-of-input is not handled gracefully.
 
 ---
 
