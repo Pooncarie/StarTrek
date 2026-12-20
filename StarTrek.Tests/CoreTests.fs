@@ -58,6 +58,13 @@ let private addKlingonAt position (state: State.State) =
     state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Klingons = 1 }
     { state with TotalKlingons = 1 }
 
+let private addStarbaseAt position (state: State.State) =
+    let quadrantId = state.CurrentQuadrant
+    let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+    quadrant.Sectors[fst position, snd position] <- Sector.createStarbase position
+    state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Starbases = 1 }
+    { state with TotalStarbases = 1 }
+
 [<Tests>]
 let deviceReaderTests =
     testList "Enterprise.getDevice" [
@@ -512,6 +519,71 @@ let photonTorpedoTests =
             Expect.isTrue (result.Enterprise.ShieldEnergy < state.Enterprise.ShieldEnergy) "the volley damage should be retained"
             Expect.equal result.Enterprise.Energy 2998 "a fired torpedo still costs two energy"
             Expect.equal result.Enterprise.Torpedoes 9 "a fired torpedo still consumes one torpedo"
+        }
+    ]
+
+[<Tests>]
+let dockingTests =
+    testList "Starbase docking" [
+        test "adjacent starbase resupplies Enterprise without changing the starbase cell" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 500 250
+                |> addStarbaseAt (4, 3)
+                |> fun current ->
+                    { current with
+                        Enterprise = { current.Enterprise with Torpedoes = 2 } }
+
+            let result, _ = captureOutput (fun () -> Program.updateDocking state)
+
+            Expect.equal result.Enterprise.Energy 3000 "docking should restore energy"
+            Expect.equal result.Enterprise.ShieldEnergy 0 "docking should drop shields"
+            Expect.equal result.Enterprise.Torpedoes 10 "docking should restore torpedoes"
+            Expect.equal result.Enterprise.Condition Condition.Docked "condition should be Docked"
+            Expect.isTrue result.Enterprise.IsDocked "IsDocked should be true"
+            Expect.equal (State.getStarbases result |> List.length) 1 "the starbase must remain on the board"
+
+            match (State.currentQuadrant result).Sectors[4, 3] with
+            | Sector.Starbase _ -> ()
+            | _ -> failtest "the starbase cell should still contain the starbase"
+        }
+
+        test "moving toward an adjacent starbase stops before it and docking preserves the base" {
+            let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
+            let moved = Program.navigateSector state 6.0 1
+
+            Expect.equal moved.CurrentSector (3, 3) "the Enterprise should stop before entering the starbase cell"
+
+            match (State.currentQuadrant moved).Sectors[4, 3] with
+            | Sector.Starbase _ -> ()
+            | _ -> failtest "movement must not overwrite the starbase"
+
+            let result, _ = captureOutput (fun () -> Program.shortRangeScan moved)
+            Expect.isTrue result.Enterprise.IsDocked "short-range scan should detect the adjacent starbase and dock"
+            Expect.equal result.Enterprise.Energy 3000 "docked Enterprise should be resupplied"
+            Expect.equal (State.getStarbases result |> List.length) 1 "the starbase must remain available after docking"
+        }
+
+        test "moving to another adjacent sector remains docked after the scan" {
+            let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
+            let docked, _ = captureOutput (fun () -> Program.updateDocking state)
+            let moved = Program.navigateSector docked 0.0 1
+            let result, _ = captureOutput (fun () -> Program.shortRangeScan moved)
+
+            Expect.equal result.CurrentSector (3, 4) "the Enterprise should move to the adjacent sector"
+            Expect.isTrue result.Enterprise.IsDocked "an adjacent starbase should keep the Enterprise docked"
+            Expect.equal result.Enterprise.Energy 3000 "the docked Enterprise should remain resupplied"
+            Expect.equal (State.getStarbases result |> List.length) 1 "the starbase must still exist"
+        }
+
+        test "moving away from the starbase clears the docked state" {
+            let state = stateForWarp (2, 2) (3, 3) 500 250 |> addStarbaseAt (4, 3)
+            let docked, _ = captureOutput (fun () -> Program.updateDocking state)
+            let moved = Program.navigateSector docked 2.0 1
+            let result, _ = captureOutput (fun () -> Program.shortRangeScan moved)
+
+            Expect.equal result.CurrentSector (2, 3) "the Enterprise should move away from the starbase"
+            Expect.isFalse result.Enterprise.IsDocked "a non-adjacent starbase should not keep the Enterprise docked"
+            Expect.notEqual result.Enterprise.Condition Condition.Docked "condition should no longer be Docked"
         }
     ]
 

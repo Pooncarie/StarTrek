@@ -107,7 +107,58 @@ let checkForFatalErrors state =
 
     ()
 
+let getCondition state =
+    let quadrant = currentQuadrant state
+
+    if state.Enterprise.Condition = Condition.Docked then
+        Condition.Docked
+    else if state.Enterprise.Energy < initialEnergy / 10 then
+        Condition.Yellow
+    else if quadrant.Klingons > 0 then
+        Condition.Red
+    else
+        Condition.Green
+
+let updateDocking state =
+    let quadrant = currentQuadrant state
+    let sectorX, sectorY = state.CurrentSector
+    let mutable adjacentStarbase = false
+
+    for x in sectorX - 1 .. sectorX + 1 do
+        for y in sectorY - 1 .. sectorY + 1 do
+            if x >= 0 && x < maxSectors && y >= 0 && y < maxSectors then
+                match quadrant.Sectors[x, y] with
+                | Starbase _ -> adjacentStarbase <- true
+                | _ -> ()
+
+    if adjacentStarbase then
+        printfn " SHIELDS DROPPED FOR DOCKING PURPOSES"
+
+        { state with
+            Enterprise =
+                { state.Enterprise with
+                    Energy = initialEnergy
+                    ShieldEnergy = initialShieldStrength
+                    Torpedoes = initialTorpedoes
+                    Condition = Condition.Docked
+                    IsDocked = true } }
+    elif state.Enterprise.IsDocked || state.Enterprise.Condition = Condition.Docked then
+        let undockedState =
+            { state with
+                Enterprise =
+                    { state.Enterprise with
+                        IsDocked = false
+                        Condition = Condition.Green } }
+
+        { undockedState with
+            Enterprise =
+                { undockedState.Enterprise with
+                    Condition = getCondition undockedState } }
+    else
+        state
+
 let shortRangeScan state =
+    let state = updateDocking state
     let printSector (sectors: Sector array2d) line =
 
         let printIt sector =
@@ -356,18 +407,6 @@ let navigateQuadrant state x y (warpFactor: double) =
 
 let getDecimalPart num = num - Math.Truncate((double num))
 
-let getCondition state =
-    let quadrant = currentQuadrant state
-
-    if state.Enterprise.Condition = Condition.Docked then
-        Condition.Docked
-    else if state.Enterprise.Energy < initialEnergy / 10 then
-        Condition.Yellow
-    else if quadrant.Klingons > 0 then
-        Condition.Red
-    else
-        Condition.Green
-
 (* LINE 6000 *)
 let klingonsShooting state =
     let quadrant = currentQuadrant state
@@ -432,35 +471,6 @@ let navigateSector state course warpSpeed =
         let x1, x2 = getCourseVector state.DirectionArray course
         let quadrant = currentQuadrant state
         let startSector = state.CurrentSector
-
-        let dockedWithStarbase state targetSector =
-            printfn " SHIELDS DROPPED FOR DOCKING PURPOSES"
-
-            let newEnterprise =
-                copyEnterprise
-                    { state.Enterprise with
-                        Energy = initialEnergy
-                        ShieldEnergy = initialShieldStrength
-                        Torpedoes = initialTorpedoes
-                        Condition = Condition.Docked
-                        SectorId = targetSector
-                        IsDocked = true }
-
-            quadrant.Sectors
-            |> Array2D.iteri (fun i j sector ->
-                match sector with
-                | Enterprise _ -> quadrant.Sectors[i, j] <- createEmptySpace (i, j)
-                | _ -> ()
-
-                if i = fst targetSector && j = snd targetSector then
-                    quadrant.Sectors[i, j] <- newEnterprise)
-
-            { state with
-                CurrentSector = targetSector
-                Enterprise =
-                    match newEnterprise with
-                    | Enterprise e -> e
-                    | _ -> state.Enterprise }
 
         let moveEnterpriseTo state targetSector =
             let newState =
@@ -543,8 +553,7 @@ let navigateSector state course warpSpeed =
 
                     match quadrant.Sectors[cellX, cellY] with
                     | EmptySpace _ -> ()
-                    | Starbase _ -> result <- Some(dockedWithStarbase state (cellX, cellY))
-                    | Klingon _ | Star _ ->
+                    | Klingon _ | Star _ | Starbase _ ->
                         shipX <- previousX
                         shipY <- previousY
 
