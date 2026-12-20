@@ -101,15 +101,19 @@ let endOfGame state =
     Environment.Exit(0)
     state
 
-let checkForFatalErrors state =
-    if state.Enterprise.ShieldEnergy + state.Enterprise.Energy <= 10 then
-        if state.Enterprise.Energy < 10 || state.Enterprise.ShieldControl < 0 then
-            endOfGame
-                { state with
-                    EndOfGameReason = Some Endings.FatalError }
-            |> ignore
+let hasFatalEnergyState state =
+    let enterprise = state.Enterprise
+    let totalEnergy = enterprise.Energy + enterprise.ShieldEnergy
 
-    ()
+    totalEnergy <= 10
+    || (enterprise.Energy <= 10 && enterprise.ShieldControl < 0.0)
+
+let checkForFatalErrors state =
+    if hasFatalEnergyState state then
+        endOfGame
+            { state with
+                EndOfGameReason = Some Endings.FatalError }
+        |> ignore
 
 let getCondition state =
     let quadrant = currentQuadrant state

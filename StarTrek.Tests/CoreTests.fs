@@ -700,6 +700,45 @@ let phaserTests =
     ]
 
 [<Tests>]
+let fatalEnergyTests =
+    testList "Fatal stranding check" [
+        test "total energy at or below ten is always fatal" {
+            for energy, shields in [ (10, 0); (9, 1); (5, 5); (0, 10) ] do
+                let state = stateForWarp (2, 2) (3, 3) energy shields
+
+                let state =
+                    { state with
+                        Enterprise = { state.Enterprise with ShieldControl = 1.0 } }
+
+                Expect.isTrue
+                    (Program.hasFatalEnergyState state)
+                    $"energy {energy} plus shields {shields} must be fatal"
+        }
+
+        test "engine energy above ten is safe even with damaged shield control" {
+            let state = stateForWarp (2, 2) (3, 3) 11 0
+
+            let state =
+                { state with
+                    Enterprise = { state.Enterprise with ShieldControl = -5.0 } }
+
+            Expect.isFalse (Program.hasFatalEnergyState state) "engine energy above ten can power the ship directly"
+        }
+
+        test "low engine energy is safe only when shield control is operational" {
+            let baseState = stateForWarp (2, 2) (3, 3) 10 1
+
+            let withShieldControl value =
+                { baseState with
+                    Enterprise = { baseState.Enterprise with ShieldControl = value } }
+
+            Expect.isFalse (Program.hasFatalEnergyState (withShieldControl 0.0)) "nominal shield control can transfer shield energy"
+            Expect.isFalse (Program.hasFatalEnergyState (withShieldControl 1.0)) "improved shield control can transfer shield energy"
+            Expect.isTrue (Program.hasFatalEnergyState (withShieldControl -1.0)) "damaged shield control cannot transfer shield energy"
+        }
+    ]
+
+[<Tests>]
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {

@@ -10,6 +10,8 @@ val getEfficiencyRating: state: State -> double
 
 val getEndOfGameText: state: State -> string list
 
+val hasFatalEnergyState: state: State -> bool
+
 val startGameText: state: State -> newState: State -> string list
 
 val endOfGame: state: State -> State
