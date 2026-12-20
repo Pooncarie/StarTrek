@@ -11,18 +11,22 @@ type Menu2 = {
     }
 
 let inputValidMenuOption2 (prompt : string) commands =
-    let mutable str = ""
-    let mutable isOk = false
+    let validKeys = commands |> List.map (fun menuItem -> menuItem.Key)
 
-    while not isOk do
-        printf $"{prompt}"
-        match getStringInRange readLine (commands |> List.map(fun x -> x.Key)) with
-        | Some x -> str <- x; isOk <- true
+    let printOptions () =
+        printfn "   "
+        printfn "ENTER ONE OF THE FOLLOWING:"
+        commands |> List.iter (fun menuItem -> printfn $"{menuItem.Key} - {menuItem.Text}")
+        printfn "   "
+
+    let rec readCommand () =
+        printf "%s" prompt
+
+        match getStringInRange readLine validKeys with
+        | Some key ->
+            commands |> List.find (fun menuItem -> menuItem.Key = key)
         | None ->
-            printfn "   "
-            printfn "ENTER ONE OF THE FOLLOWING:"
-            commands |> List.iter(fun mnu -> printfn $"{mnu.Key} - {mnu.Text}")
-            printfn "   "
-            isOk <- false
+            printOptions ()
+            readCommand ()
 
-    commands |> List.find(fun x -> x.Key = str)
+    readCommand ()

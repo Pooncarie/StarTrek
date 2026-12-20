@@ -930,6 +930,34 @@ let menuTests =
     ]
 
 [<Tests>]
+let menu2Tests =
+    let commands: Menu2.Menu2 list =
+        [ { Key = "1"; Text = "First command"; Function = (fun _ -> [ "first" ]); Exit = false }
+          { Key = "2"; Text = "Second command"; Function = (fun _ -> [ "second" ]); Exit = true } ]
+
+    testList "Computer menu input" [
+        test "returns the matching command on valid input" {
+            let result, output =
+                captureOutput (fun () -> withInput "  1  \n" (fun () -> Menu2.inputValidMenuOption2 "CHOOSE: " commands))
+
+            Expect.equal result.Key "1" "matched command should be returned"
+            Expect.isTrue (output.Contains("CHOOSE: ")) "prompt should be printed"
+            Expect.isFalse (output.Contains("ENTER ONE OF THE FOLLOWING")) "valid input should not print help"
+        }
+
+        test "prints options after invalid input and retries until valid" {
+            let result, output =
+                captureOutput (fun () -> withInput "bad\n2\n" (fun () -> Menu2.inputValidMenuOption2 "CHOOSE: " commands))
+
+            Expect.equal result.Key "2" "second attempt should select the requested command"
+            Expect.equal (output.Split("CHOOSE: ").Length - 1) 2 "prompt should be printed once per attempt"
+            Expect.equal (output.Split("ENTER ONE OF THE FOLLOWING").Length - 1) 1 "invalid input should print help once"
+            Expect.isTrue (output.Contains("1 - First command")) "all commands should be listed"
+            Expect.isTrue (output.Contains("2 - Second command")) "all commands should be listed"
+        }
+    ]
+
+[<Tests>]
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {
