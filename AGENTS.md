@@ -73,8 +73,9 @@ will act on it confidently.
 - **Reference implementation:** `StarTrek/st.bas` is the original 1978 BASIC game.
   It is a behavioural reference only and is not compiled. This F# port is not
   guaranteed to match it; the README notes that bugs are known.
-- **Branches:** `devel` is the current development branch, created from `master`
-  at `e117226`; `master` tracks `origin/master`. `origin` is
+- **Branches:** `master` is the only long-lived branch and tracks `origin/master`.
+  Do development on short-lived branches created from `master`, then merge them
+  into `master` and delete them when complete. `origin` is
   `https://github.com/Pooncarie/StarTrek`.
 - **Working directory:** the game does not read configuration or data files at
   runtime; its state is in memory. Human console input is read through
