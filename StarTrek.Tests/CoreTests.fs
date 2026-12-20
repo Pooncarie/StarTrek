@@ -34,6 +34,43 @@ let deviceReaderTests =
     ]
 
 [<Tests>]
+let deviceWriterTests =
+    testList "Enterprise.setDevice" [
+        test "adds damage to the field matching its BASIC device number without changing other devices" {
+            let enterprise =
+                { Enterprise.createEnterprise (0, 0) with
+                    WarpEngines = 1.0
+                    ShortRangeSensors = 2.0
+                    LongRangeSensors = 3.0
+                    PhaserControl = 4.0
+                    PhotonTubes = 5.0
+                    DamageControl = 6.0
+                    ShieldControl = 7.0
+                    LibraryComputer = 8.0 }
+
+            for deviceNo in 1..8 do
+                let updated = Enterprise.setDevice enterprise deviceNo -5.0
+
+                for otherDeviceNo in 1..8 do
+                    let expected =
+                        Enterprise.getDevice enterprise otherDeviceNo
+                        - if otherDeviceNo = deviceNo then 5.0 else 0.0
+
+                    Expect.equal
+                        (Enterprise.getDevice updated otherDeviceNo)
+                        expected
+                        $"after damaging device {deviceNo}, device {otherDeviceNo} has the wrong value"
+        }
+
+        test "leaves an unknown device number unchanged" {
+            let enterprise = Enterprise.createEnterprise (0, 0)
+
+            Expect.equal (Enterprise.setDevice enterprise 0 -5.0) enterprise "device 0 is not a known device"
+            Expect.equal (Enterprise.setDevice enterprise 9 5.0) enterprise "device 9 is not a known device"
+        }
+    ]
+
+[<Tests>]
 let directionTests =
     testList "State direction table" [
         test "matches the BASIC C(1..9) course vectors" {

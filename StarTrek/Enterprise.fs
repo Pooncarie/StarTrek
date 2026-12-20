@@ -85,19 +85,19 @@ let setDevice enterprise deviceNo value =
             LongRangeSensors = enterprise.LongRangeSensors + value }
     | 4 ->
         { enterprise with
-            ShieldControl = enterprise.ShieldControl + value }
+            PhaserControl = enterprise.PhaserControl + value }
     | 5 ->
         { enterprise with
-            LibraryComputer = enterprise.LibraryComputer + value }
+            PhotonTubes = enterprise.PhotonTubes + value }
     | 6 ->
         { enterprise with
-            PhaserControl = enterprise.PhaserControl + value }
+            DamageControl = enterprise.DamageControl + value }
     | 7 ->
         { enterprise with
-            PhotonTubes = enterprise.PhotonTubes + value }
+            ShieldControl = enterprise.ShieldControl + value }
     | 8 ->
         { enterprise with
-            DamageControl = enterprise.DamageControl + value }
+            LibraryComputer = enterprise.LibraryComputer + value }
     | _ -> enterprise
 
 let getDeviceName deviceNo =
