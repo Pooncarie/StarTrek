@@ -1,16 +1,70 @@
-StarTrek
-========
+# StarTrek
 
-This is a port of the original Super StartTrek game from 1978 to F#.
+An F# port of the 1978 Super Star Trek console game, originally written in BASIC and published in *BASIC Computer Games* by David H. Ahl.
 
-The original game was written in BASIC and published in the book "BASIC Computer Games" by David H. Ahl.
+This started as a personal project for learning functional programming and F#. It is still a work in progress; bugs and differences from the original may remain. Suggestions and improvements are welcome.
 
-The original basic source code is available https://github.com/Pooncarie/StarTrek/blob/master/StarTrek/st.bas
+## Requirements
 
-You can run the original game using Vintage BASIC http://www.vintage-basic.net/games.html
+- .NET 11 SDK
 
-I am learning functional programming and F#. I thought this would be a fun project to work on. It has been an interesting and informative experience. There is no doubt code that isn't very functional or follows best practice for F#. I can only plead ignorance.
+The game project targets `net11.0` and the test project uses Expecto.
 
-I am sure there are many ways to improve the code and I would welcome any suggestions.
+## Build
 
-There no doubt bugs in the code and from time to time I will fix them as I find them.  
+From the repository root:
+
+```powershell
+dotnet build StarTrek.sln
+```
+
+## Run
+
+```powershell
+dotnet run --project StarTrek\StarTrek.fsproj
+```
+
+The game is played interactively in the console. Enter commands at the `COMMAND?` prompt.
+
+## Test
+
+Run the Expecto suite with:
+
+```powershell
+dotnet run --project StarTrek.Tests\StarTrek.Tests.fsproj
+```
+
+The tests use Expecto's console runner; `dotnet test` does not discover them.
+
+## Commands
+
+| Command | Action |
+| --- | --- |
+| `NAV` | Set course and warp factor |
+| `SRS` | Short-range sensor scan |
+| `LRS` | Long-range sensor scan |
+| `PHA` | Fire phasers |
+| `TOR` | Fire photon torpedoes |
+| `SHE` | Raise or lower shields |
+| `DAM` | View damage control reports and, when docked, request repairs |
+| `COM` | Use the library computer |
+| `XXX` | Resign your command |
+
+Entered commands are trimmed and case-insensitive. The library computer provides status, targeting, navigation, direction/distance, galaxy-map, and navigation-direction information.
+
+## Project layout
+
+- `StarTrek/StarTrek.fsproj` — the F# console game executable.
+- `StarTrek/Program.fs` — game loop, commands, navigation, combat, docking, and scoring rules.
+- `StarTrek/State.fs`, `Quadrant.fs`, `Sector.fs`, `Enterprise.fs`, `Klingon.fs`, `Star.fs`, `Starbase.fs`, `EmptySpace.fs` — game state and domain types.
+- `StarTrek/Computer.fs` — library-computer commands.
+- `StarTrek/Input.fs`, `Menu.fs`, `Menu2.fs` — console input and menu handling.
+- `StarTrek.Tests/StarTrek.Tests.fsproj` — Expecto regression tests for game rules.
+- `StarTrek/st.bas` — the original BASIC source, kept as a behavioural reference and not compiled.
+- `AGENTS.md` and `FSHARP.md` — development guidelines and verified project facts for contributors.
+
+## Original game
+
+The original BASIC source is part of this repository at [StarTrek/st.bas](StarTrek/st.bas) and is also available at [Pooncarie/StarTrek on GitHub](https://github.com/Pooncarie/StarTrek/blob/master/StarTrek/st.bas).
+
+The BASIC version can be run with [Vintage BASIC](http://www.vintage-basic.net/games.html).
