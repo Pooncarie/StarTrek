@@ -41,12 +41,19 @@ Bot options:
 | `--seed N` | Seed the game's random generator for a repeatable game |
 | `--max-turns N` | Stop after `N` bot decisions (default `1000`) |
 | `--trace` | Print extra state details for each bot decision |
+| `--step` | Wait for SPACE or ENTER before each bot decision |
 | `--help` | Show command-line help |
 
 For example, to watch a seeded game with extra decision details:
 
 ```powershell
 dotnet run --project StarTrek\StarTrek.fsproj -- --ai --seed 42 --trace
+```
+
+To control the pace, add `--step`. After each turn the bot waits; press SPACE or ENTER to play the next turn. Other keys are ignored, and Ctrl+C stops the game.
+
+```powershell
+dotnet run --project StarTrek\StarTrek.fsproj -- --ai --step
 ```
 
 ## Test

@@ -44,8 +44,10 @@ will act on it confidently.
   for Won/Quit or end-of-input, `1` for other endings, `2` for bad arguments).
 - **Bot:** `StarTrek/App.fs --ai` starts the rule-based player. `Bot.fs` is the
   pure observation/decision module, `BotRunner.fs` executes decisions through
-  the existing Program rules, and `--seed`, `--max-turns`, and `--trace` are
-  supported. AI mode prints each decision before normal game output.
+  the existing Program rules, and `--seed`, `--max-turns`, `--trace`, and
+  `--step` are supported. AI mode prints each decision before normal game output.
+  Step mode waits for SPACE or ENTER before every turn and requires an
+  interactive console; `BotRunner.runWithKeyReader` is its testable entry point.
 - **Source layout:** 18 `.fs` modules, each with a matching `.fsi` signature file.
   Compile order in `StarTrek/StarTrek.fsproj` is significant: `Domain`,
   `Enterprise`, `Klingon`, `Star`, `EmptySpace`, `Starbase`, `Sector`, `Quadrant`,

@@ -42,7 +42,13 @@ let private executeAction (random: Random) state action =
     | RequestRepair ->
         withSuppliedInput "Y\n" (fun () -> Program.damageControl state)
 
-let run (random: Random) (maxTurns: int) (trace: bool) (initialState: State) =
+let runWithKeyReader (readKey: unit -> ConsoleKey) (random: Random) (maxTurns: int) (trace: bool) (step: bool) (initialState: State) =
+    let rec waitForStep () =
+        match readKey () with
+        | ConsoleKey.Spacebar
+        | ConsoleKey.Enter -> ()
+        | _ -> waitForStep ()
+
     let rec loop state memory turns =
         match state.EndOfGameReason with
         | Some _ -> Program.endOfGame state
@@ -50,6 +56,11 @@ let run (random: Random) (maxTurns: int) (trace: bool) (initialState: State) =
             printfn $"[AI] Turn limit reached after {turns} turns without an ending."
             state
         | None ->
+            if step then
+                printf "[AI] Press SPACE or ENTER for the next turn..."
+                waitForStep ()
+                printfn ""
+
             let observation = Bot.observe state
             let action, nextMemory = Bot.chooseAction observation memory
             printfn $"[AI] Turn {turns + 1}: {describeAction action}"
@@ -66,3 +77,6 @@ let run (random: Random) (maxTurns: int) (trace: bool) (initialState: State) =
             loop nextState nextMemory (turns + 1)
 
     loop initialState Bot.emptyMemory 0
+
+let run (random: Random) (maxTurns: int) (trace: bool) (step: bool) (initialState: State) =
+    runWithKeyReader (fun () -> Console.ReadKey(true).Key) random maxTurns trace step initialState

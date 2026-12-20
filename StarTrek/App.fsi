@@ -2,7 +2,7 @@
 
 type CliParseResult =
     | RunInteractive
-    | RunBot of seed: int option * maxTurns: int * trace: bool
+    | RunBot of seed: int option * maxTurns: int * trace: bool * step: bool
     | ShowHelp
     | InvalidArguments of string
 

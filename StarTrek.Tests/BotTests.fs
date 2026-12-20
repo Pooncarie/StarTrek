@@ -64,7 +64,7 @@ let private playBot seed maxTurns =
         captureOutput (fun () ->
             let random = Random(seed)
             let initial = State.createState random |> Program.startGame random |> Program.shortRangeScan
-            BotRunner.run random maxTurns false initial)
+            BotRunner.run random maxTurns false false initial)
 
     result, output
 
@@ -131,8 +131,8 @@ let botCliTests =
         }
 
         test "parses bot seed, turn limit, and trace options" {
-            let parsed = App.parseArguments [| "--ai"; "--seed"; "42"; "--max-turns"; "75"; "--trace" |]
-            Expect.equal parsed (App.RunBot(Some 42, 75, true)) "all AI options should parse"
+            let parsed = App.parseArguments [| "--ai"; "--seed"; "42"; "--max-turns"; "75"; "--trace"; "--step" |]
+            Expect.equal parsed (App.RunBot(Some 42, 75, true, true)) "all AI options should parse"
         }
 
         test "help and invalid arguments are handled explicitly" {
@@ -158,5 +158,31 @@ let botIntegrationTests =
             let result, output = playBot 1 5
             Expect.equal result.EndOfGameReason None "short run should stop before an ending"
             Expect.isTrue (output.Contains("Turn limit reached after 5 turns")) "limit diagnostic should be printed"
+        }
+
+        test "step mode waits for SPACE or ENTER before each turn" {
+            let keys = [ ConsoleKey.X; ConsoleKey.Spacebar; ConsoleKey.Enter; ConsoleKey.Spacebar ]
+            let mutable reads = 0
+
+            let readKey () =
+                let key = keys[reads]
+                reads <- reads + 1
+                key
+
+            let result, output =
+                captureOutput (fun () ->
+                    let random = Random(1)
+                    let initial = State.createState random |> Program.startGame random |> Program.shortRangeScan
+                    BotRunner.runWithKeyReader readKey random 3 false true initial)
+
+            Expect.equal result.EndOfGameReason None "three stepped turns should stop at the turn limit"
+            Expect.equal reads 4 "ignored key should wait, and each accepted key should execute one turn"
+            Expect.equal (output.Split("[AI] Press SPACE or ENTER for the next turn...").Length - 1) 3 "one prompt should precede each turn"
+            let turns =
+                output.Split('\n')
+                |> Array.filter (fun line -> line.StartsWith("[AI] Turn ") && not (line.StartsWith("[AI] Turn limit")))
+
+            Expect.equal turns.Length 3 "exactly three turns should execute"
+            Expect.isTrue (output.Contains("Turn limit reached after 3 turns")) "limit should be reported after the final stepped turn"
         }
     ]
