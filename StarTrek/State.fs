@@ -15,6 +15,7 @@ type State = {
     StarDate : double              // T
     NumberOfStarDays : int      // T9
     StartedOnStardate : double     // T0
+    DamageRepairDelay : double     // D4
     CurrentQuadrant : QuadrantId
     CurrentSector : SectorId
     TotalKlingons : int
@@ -49,6 +50,7 @@ let createState =
         StarDate = tmpStarDate
         StartedOnStardate = tmpStarDate
         NumberOfStarDays = 25 + (int) (rnd.NextDouble() * 10.0)
+        DamageRepairDelay = 0.5 * rnd.NextDouble()
         CurrentQuadrant = QuadrantId(0, 0)
         CurrentSector = SectorId(0,0)
         TotalKlingons = 0

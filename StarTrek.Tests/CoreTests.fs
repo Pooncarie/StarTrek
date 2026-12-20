@@ -813,6 +813,90 @@ let computerTests =
     ]
 
 [<Tests>]
+let damageControlTests =
+    testList "Damage control technicians" [
+        test "operational damage control prints the report without offering repairs" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+            let result, output = captureOutput (fun () -> Program.damageControl state)
+
+            Expect.isTrue (output.Contains("DEVICE STATE OF REPAIR")) "damage report should be printed"
+            Expect.isFalse (output.Contains("TECHNICIANS STANDING BY")) "no technicians should be offered while undamaged"
+            Expect.equal result state "state should be unchanged"
+        }
+
+        test "damaged damage control cannot offer repairs while undocked" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { state with
+                    Enterprise = Enterprise.setDevice state.Enterprise 6 -1.0 }
+
+            let result, output = captureOutput (fun () -> Program.damageControl state)
+
+            Expect.isTrue (output.Contains("DAMAGE CONTROL REPORT NOT AVAILABLE")) "unavailable notice should be printed"
+            Expect.isFalse (output.Contains("TECHNICIANS STANDING BY")) "undocked ship must not receive repair offer"
+            Expect.equal result state "state should be unchanged"
+        }
+
+        test "declining the docked repair offer leaves devices and stardate unchanged" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+            let damaged = Enterprise.setDevice baseState.Enterprise 1 -2.0
+
+            let state =
+                { baseState with
+                    DamageRepairDelay = 0.25
+                    Enterprise = { damaged with IsDocked = true } }
+
+            let result, output =
+                captureOutput (fun () -> withInput "N\n" (fun () -> Program.damageControl state))
+
+            Expect.isTrue (output.Contains("TECHNICIANS STANDING BY")) "docked damaged ship should be offered repairs"
+            Expect.isTrue (output.Contains("ESTIMATED TIME TO REPAIR: 0.35 STARDATES")) "estimated time should include damaged device and delay"
+            Expect.equal result state "declining repairs must not change state"
+        }
+
+        test "authorizing docked repairs restores damaged devices and advances stardate" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+            let damaged = Enterprise.setDevice baseState.Enterprise 1 -2.0
+            let damaged = Enterprise.setDevice damaged 6 -1.0
+
+            let state =
+                { baseState with
+                    DamageRepairDelay = 0.25
+                    Enterprise = { damaged with IsDocked = true } }
+
+            let result, output =
+                captureOutput (fun () -> withInput "Y\n" (fun () -> Program.damageControl state))
+
+            Expect.isTrue (output.Contains("DAMAGE CONTROL REPORT NOT AVAILABLE")) "damaged Damage Control should report unavailable"
+            Expect.isTrue (output.Contains("TECHNICIANS STANDING BY")) "repair offer should be printed"
+            Expect.equal (Enterprise.getDevice result.Enterprise 1) 0.0 "Warp Engines should be repaired"
+            Expect.equal (Enterprise.getDevice result.Enterprise 6) 0.0 "Damage Control should be repaired"
+            Expect.floatClose Accuracy.high result.StarDate (state.StarDate + 0.55) "repair should advance stardate by repair time plus 0.1"
+            Expect.isTrue result.Enterprise.IsDocked "repairs should not undock the ship"
+        }
+
+        test "repair time is capped at 0.9 stardates" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let damaged =
+                [ 1..8 ]
+                |> List.fold (fun enterprise deviceNo -> Enterprise.setDevice enterprise deviceNo -1.0) baseState.Enterprise
+
+            let state =
+                { baseState with
+                    DamageRepairDelay = 0.5
+                    Enterprise = { damaged with IsDocked = true } }
+
+            let result, _ =
+                captureOutput (fun () -> withInput "Y\n" (fun () -> Program.damageControl state))
+
+            Expect.floatClose Accuracy.high result.StarDate (state.StarDate + 1.0) "capped repair time 0.9 plus 0.1 should advance one stardate"
+            Expect.equal (Enterprise.getDevice result.Enterprise 8) 0.0 "all eight damaged devices should be repaired"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {

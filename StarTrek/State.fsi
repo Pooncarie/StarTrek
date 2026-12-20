@@ -17,6 +17,7 @@ type State =
       StarDate: double
       NumberOfStarDays: int
       StartedOnStardate: double
+      DamageRepairDelay: double
       CurrentQuadrant: QuadrantId
       CurrentSector: SectorId
       TotalKlingons: int

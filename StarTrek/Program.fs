@@ -261,6 +261,7 @@ let changeQuadrant (random: Random) state newQuadrant =
         { state with
             CurrentSector = randomSectorIndexs[0]
             CurrentQuadrant = newQuadrant
+            DamageRepairDelay = 0.5 * random.NextDouble()
             Enterprise =
                 match quadrant.Sectors[fst randomSectorIndexs[0], snd randomSectorIndexs[0]] with
                 | Enterprise e -> e
@@ -900,18 +901,56 @@ let shieldControl state =
 
 
 (* 5690 *)
-let damageControl state : string list =
+let damageControl state : State =
     let enterprise = state.Enterprise
 
-    if state.Enterprise.DamageControl >= 0 then
-        getDamage enterprise
+    if enterprise.DamageControl >= 0 then
+        printList (getDamage enterprise)
     else
-        [ "DAMAGE CONTROL REPORT NOT AVAILABLE" ]
+        printfn "DAMAGE CONTROL REPORT NOT AVAILABLE"
 
+    if not enterprise.IsDocked then
+        state
+    else
+        let damagedDeviceNumbers =
+            [ for deviceNo in 1..8 do
+                  if getDevice enterprise deviceNo < 0 then
+                      yield deviceNo ]
 
-let doMenuCommand (state: State) (command: State -> string list) : State =
-    printList (command state)
-    state
+        if damagedDeviceNumbers.IsEmpty then
+            state
+        else
+            let repairTimeCandidate =
+                0.1 * double damagedDeviceNumbers.Length + state.DamageRepairDelay
+
+            let repairTime =
+                if repairTimeCandidate >= 1.0 then
+                    0.9
+                else
+                    repairTimeCandidate
+
+            let displayedRepairTime = Math.Floor(repairTime * 100.0) / 100.0
+            printfn ""
+            printfn "TECHNICIANS STANDING BY TO EFFECT REPAIRS TO YOUR SHIP;"
+            printfn $"ESTIMATED TIME TO REPAIR: {displayedRepairTime:F2} STARDATES"
+            let answer = inputString "WILL YOU AUTHORIZE THE REPAIR ORDER (Y/N) "
+
+            if answer <> "Y" then
+                state
+            else
+                let mutable repairedEnterprise = enterprise
+
+                for deviceNo in damagedDeviceNumbers do
+                    let damage = getDevice repairedEnterprise deviceNo
+                    repairedEnterprise <- setDevice repairedEnterprise deviceNo -damage
+
+                let repairedState =
+                    { state with
+                        StarDate = state.StarDate + repairTime + 0.1
+                        Enterprise = repairedEnterprise }
+
+                printList (getDamage repairedEnterprise)
+                repairedState
 
 let mainLoop () =
     let menu =
@@ -941,7 +980,7 @@ let mainLoop () =
             Exit = false }
           { Command = "DAM"
             Text = "TO GET DAMAGE REPORTS"
-            Function = (fun state -> state)
+            Function = damageControl
             Exit = false }
           { Command = "COM"
             Text = "TO CALL ON LIBRARY-COMPUTER"
@@ -964,11 +1003,7 @@ let mainLoop () =
                 cmd.Function
                     { state with
                         EndOfGameReason = Some Endings.Quit }
-        | false ->
-            state <-
-                match cmd.Command with
-                | "DAM" -> doMenuCommand state damageControl
-                | _ -> cmd.Function state
+        | false -> state <- cmd.Function state
 
         if state.TotalKlingons = 0 then
             state <-

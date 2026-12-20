@@ -58,7 +58,7 @@ val photonTorpedoes: state: State -> State
 
 val shieldControl: state: State -> State
 
-val damageControl: state: State -> string list
+val damageControl: state: State -> State
 
 val mainLoop: unit -> unit
 
