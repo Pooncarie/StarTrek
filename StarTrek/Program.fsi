@@ -40,7 +40,7 @@ val getCondition: state: State -> Condition
 
 val updateDocking: state: State -> State
 
-val klingonsShooting: state: State -> State
+val klingonsShooting: random: System.Random -> state: State -> State
 
 val navigateSector: state: State -> course: double -> warpSpeed: int -> State
 

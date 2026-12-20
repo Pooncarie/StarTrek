@@ -408,7 +408,7 @@ let navigateQuadrant state x y (warpFactor: double) =
 let getDecimalPart num = num - Math.Truncate((double num))
 
 (* LINE 6000 *)
-let klingonsShooting state =
+let klingonsShooting (random: Random) state =
     let quadrant = currentQuadrant state
     let mutable shieldUnits = state.Enterprise.ShieldEnergy
     let mutable enterprise = state.Enterprise
@@ -426,14 +426,14 @@ let klingonsShooting state =
                             (double (fst k.SectorId - fst state.CurrentSector))
                             (double (snd k.SectorId - snd state.CurrentSector))
 
-                    let h = double k.ShieldStrength / distance * (rnd.NextDouble() + 2.0)
+                    let h = double k.ShieldStrength / distance * (random.NextDouble() + 2.0)
 
                     shieldUnits <- shieldUnits - int h
 
                     quadrant.Sectors[i, j] <-
                         copyKlingon
                             { k with
-                                ShieldStrength = int (double k.ShieldStrength / 3.0 + rnd.NextDouble()) }
+                                ShieldStrength = int (double k.ShieldStrength / 3.0 + random.NextDouble()) }
 
                     printfn $"{h:N2} UNIT HIT ON ENTERPRISE FROM SECTOR {fst k.SectorId + 1},{snd k.SectorId + 1}"
 
@@ -441,12 +441,12 @@ let klingonsShooting state =
                         printfn $"   <SHIELDS DOWN TO {shieldUnits} UNITS>"
 
                         if h > 20 then
-                            if rnd.NextDouble() > 0.6 || h / double shieldUnits <= 0.02 then
+                            if random.NextDouble() > 0.6 || h / double shieldUnits <= 0.02 then
                                 ()
                             else
-                                let r1 = fnr rnd
-                                let v = int (h / double shieldUnits - 0.5 * rnd.NextDouble())
-                                enterprise <- setDevice state.Enterprise r1 -v
+                                let r1 = fnr random
+                                let v = int (h / double shieldUnits - 0.5 * random.NextDouble())
+                                enterprise <- setDevice enterprise r1 -v
                                 printfn $"DAMAGE CONTROL REPORTS '{getDeviceName r1} DAMAGED BY THE HIT'"
                     else
                         endOfGame
@@ -573,7 +573,7 @@ let navigate state =
     (* 2702 *)
     let klingonsFire state warpSpeed =
         moveKlingons rnd (currentQuadrant state)
-        let newState = klingonsShooting state
+        let newState = klingonsShooting rnd state
         let mutable enterprise = newState.Enterprise
         let d6 = if warpSpeed >= 1 then 1 else warpSpeed
 
@@ -741,7 +741,7 @@ let firePhasers state =
                             Energy = state.Enterprise.Energy - int energyUsed
                             Condition = getCondition state } }
 
-            shortRangeScan (klingonsShooting s1)
+            shortRangeScan (klingonsShooting rnd s1)
 
 (* 4700 *)
 let photonTorpedoes state =
@@ -844,7 +844,7 @@ let photonTorpedoes state =
                         Condition = getCondition state
                         Torpedoes = state.Enterprise.Torpedoes - 1 } }
 
-        shortRangeScan (klingonsShooting s1)
+        shortRangeScan (klingonsShooting rnd s1)
     else
         state
 

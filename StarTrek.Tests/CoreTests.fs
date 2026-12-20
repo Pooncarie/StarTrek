@@ -588,6 +588,29 @@ let dockingTests =
     ]
 
 [<Tests>]
+let klingonVolleyTests =
+    testList "Klingon volley damage" [
+        test "multiple hits accumulate on the running Enterprise state" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 700
+            let quadrant = State.currentQuadrant state
+            quadrant.Sectors[3, 4] <- Sector.Klingon (Klingon.createKlingon (FixedRandom 0.5) (3, 4))
+            quadrant.Sectors[4, 3] <- Sector.Klingon (Klingon.createKlingon (FixedRandom 0.0) (4, 3))
+            state.Galaxy.Quadrants[2, 2] <- { quadrant with Klingons = 2 }
+
+            let initial =
+                { state with
+                    TotalKlingons = 2
+                    Enterprise = { state.Enterprise with WarpEngines = 0.0 } }
+
+            let result, _ =
+                captureOutput (fun () -> Program.klingonsShooting (FixedRandom 0.0) initial)
+
+            Expect.equal result.Enterprise.ShieldEnergy 100 "both shield hits should be applied"
+            Expect.equal result.Enterprise.WarpEngines -3.0 "device damage from both hits should accumulate"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {
