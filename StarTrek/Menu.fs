@@ -12,19 +12,22 @@ type Menu =
     }
 
 let inputValidMenuOption (prompt : string) commands =
-    let mutable str = ""
-    let mutable isOk = false
+    let commandNames = commands |> List.map (fun menuItem -> menuItem.Command)
 
-    while not isOk do
-        printf $"{prompt}"
-        match getStringInRange readLine (commands |> List.map(fun x -> x.Command)) with
-        | Some x -> str <- x; isOk <- true
+    let printOptions () =
+        printfn "   "
+        printfn "ENTER ONE OF THE FOLLOWING:"
+        commands |> List.iter (fun menuItem -> printfn $"{menuItem.Command} - {menuItem.Text}")
+        printfn "   "
+
+    let rec readCommand () =
+        printf "%s" prompt
+
+        match getStringInRange readLine commandNames with
+        | Some command ->
+            commands |> List.find (fun menuItem -> menuItem.Command = command)
         | None ->
-            printfn "   "
-            printfn "ENTER ONE OF THE FOLLOWING:"
-            commands |> List.iter(fun mnu -> printfn $"{mnu.Command} - {mnu.Text}")
-            printfn "   "
-            isOk <- false
+            printOptions ()
+            readCommand ()
 
-    commands |> List.find(fun x -> x.Command = str)
-
+    readCommand ()

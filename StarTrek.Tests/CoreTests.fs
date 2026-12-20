@@ -902,6 +902,34 @@ let inputTests =
     ]
 
 [<Tests>]
+let menuTests =
+    let commands: Menu.Menu list =
+        [ { Command = "AAA"; Text = "First command"; Function = id; Exit = false }
+          { Command = "BBB"; Text = "Second command"; Function = id; Exit = true } ]
+
+    testList "Main menu input" [
+        test "returns the matching command on valid input" {
+            let result, output =
+                captureOutput (fun () -> withInput "  aaa  \n" (fun () -> Menu.inputValidMenuOption "CHOOSE: " commands))
+
+            Expect.equal result.Command "AAA" "matched command should be returned"
+            Expect.isTrue (output.Contains("CHOOSE: ")) "prompt should be printed"
+            Expect.isFalse (output.Contains("ENTER ONE OF THE FOLLOWING")) "valid input should not print help"
+        }
+
+        test "prints options after invalid input and retries until valid" {
+            let result, output =
+                captureOutput (fun () -> withInput "bad\nBBB\n" (fun () -> Menu.inputValidMenuOption "CHOOSE: " commands))
+
+            Expect.equal result.Command "BBB" "second attempt should select the requested command"
+            Expect.equal (output.Split("CHOOSE: ").Length - 1) 2 "prompt should be printed once per attempt"
+            Expect.equal (output.Split("ENTER ONE OF THE FOLLOWING").Length - 1) 1 "invalid input should print help once"
+            Expect.isTrue (output.Contains("AAA - First command")) "all commands should be listed"
+            Expect.isTrue (output.Contains("BBB - Second command")) "all commands should be listed"
+        }
+    ]
+
+[<Tests>]
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {
