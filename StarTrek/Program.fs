@@ -682,7 +682,7 @@ let longRangeScan state =
 
     state
 
-let private getKlingonsDestroyed state quadrant energy =
+let private getKlingonsDestroyed (random: Random) state quadrant energy =
     let mutable klingonsDestroyed = 0
 
     quadrant.Sectors
@@ -694,7 +694,7 @@ let private getKlingonsDestroyed state quadrant energy =
                     (double (fst k.SectorId - fst state.CurrentSector))
                     (double (snd k.SectorId - snd state.CurrentSector))
 
-            let h = (energy / distance) * (rnd.NextDouble() + 2.0)
+            let h = (energy / distance) * (random.NextDouble() + 2.0)
 
             if h <= 0.15 * double k.ShieldStrength then
                 printfn $"SENSORS SHOW NO DAMAGE TO ENEMY AT {fst k.SectorId + 1},{snd k.SectorId + 1}"
@@ -716,7 +716,7 @@ let private getKlingonsDestroyed state quadrant energy =
 
     klingonsDestroyed
 
-let firePhasers state =
+let firePhasers (random: Random) state =
     let getPhaserUnits =
         let energy = state.Enterprise.Energy
         printfn $"ENERGY AVAILABLE = {energy} UNITS"
@@ -741,12 +741,12 @@ let firePhasers state =
             let mutable energyUsed = getPhaserUnits
 
             if state.Enterprise.ShieldControl < 0 then
-                energyUsed <- energyUsed * rnd.NextDouble() / double klingons.Length
+                energyUsed <- energyUsed * random.NextDouble()
 
             let quadrant = currentQuadrant state
 
             let klingonsDestroyed =
-                getKlingonsDestroyed state quadrant (energyUsed / double klingons.Length)
+                getKlingonsDestroyed random state quadrant (energyUsed / double klingons.Length)
 
             state.Galaxy.Quadrants[fst state.CurrentQuadrant, snd state.CurrentQuadrant] <-
                 { quadrant with
@@ -760,7 +760,7 @@ let firePhasers state =
                             Energy = state.Enterprise.Energy - int energyUsed } }
                 |> refreshCondition
 
-            shortRangeScan (klingonsShooting rnd s1)
+            shortRangeScan (klingonsShooting random s1)
 
 (* 4700 *)
 let photonTorpedoes state =
@@ -972,7 +972,7 @@ let mainLoop () =
             Exit = false }
           { Command = "PHA"
             Text = "TO FIRE PHASERS"
-            Function = firePhasers
+            Function = firePhasers rnd
             Exit = false }
           { Command = "TOR"
             Text = "TO FIRE PHOTON TORPEDOES"

@@ -52,9 +52,9 @@ val navigate: state: State -> State
 
 val longRangeScan: state: State -> State
 
-val private getKlingonsDestroyed: state: State -> quadrant: Quadrant ->  energy: double -> int
+val private getKlingonsDestroyed: random: System.Random -> state: State -> quadrant: Quadrant ->  energy: double -> int
 
-val firePhasers: state: State -> State
+val firePhasers: random: System.Random -> state: State -> State
 
 val photonTorpedoes: state: State -> State
 

@@ -78,6 +78,14 @@ let private addStarbaseAt position (state: State.State) =
     state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Starbases = 1 }
     { state with TotalStarbases = 1 }
 
+let private stateWithTwoKlingons shields =
+    let state = stateForWarp (2, 2) (3, 3) 1000 shields
+    let quadrant = State.currentQuadrant state
+    quadrant.Sectors[3, 4] <- Sector.Klingon (Klingon.createKlingon (FixedRandom 0.5) (3, 4))
+    quadrant.Sectors[4, 3] <- Sector.Klingon (Klingon.createKlingon (FixedRandom 0.5) (4, 3))
+    state.Galaxy.Quadrants[2, 2] <- { quadrant with Klingons = 2 }
+    { state with TotalKlingons = 2 }
+
 [<Tests>]
 let deviceReaderTests =
     testList "Enterprise.getDevice" [
@@ -620,6 +628,32 @@ let klingonVolleyTests =
 
             Expect.equal result.Enterprise.ShieldEnergy 100 "both shield hits should be applied"
             Expect.equal result.Enterprise.WarpEngines -3.0 "device damage from both hits should accumulate"
+        }
+    ]
+
+[<Tests>]
+let phaserTests =
+    testList "Phaser energy" [
+        test "damaged shield control applies random accuracy once rather than per Klingon" {
+            let state = stateWithTwoKlingons 5000
+
+            let state =
+                { state with
+                    Enterprise = { state.Enterprise with ShieldControl = -1.0 } }
+
+            let result, _ =
+                captureOutput (fun () -> withInput "100\n" (fun () -> Program.firePhasers (FixedRandom 0.5) state))
+
+            Expect.equal result.Enterprise.Energy 950 "100 requested units * 0.5 accuracy should cost 50 energy once"
+        }
+
+        test "operational shield control spends the full requested phaser energy" {
+            let state = stateWithTwoKlingons 5000
+
+            let result, _ =
+                captureOutput (fun () -> withInput "100\n" (fun () -> Program.firePhasers (FixedRandom 0.5) state))
+
+            Expect.equal result.Enterprise.Energy 900 "operational shield control should not apply the random penalty"
         }
     ]
 
