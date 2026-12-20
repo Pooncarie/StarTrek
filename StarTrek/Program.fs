@@ -370,7 +370,7 @@ let klingonsShooting state =
                             if rnd.NextDouble() > 0.6 || h / double shieldUnits <= 0.02 then
                                 ()
                             else
-                                let r1 = fnr
+                                let r1 = fnr rnd
                                 let v = int (h / double shieldUnits - 0.5 * rnd.NextDouble())
                                 enterprise <- setDevice state.Enterprise r1 -v
                                 printfn $"DAMAGE CONTROL REPORTS '{getDeviceName r1} DAMAGED BY THE HIT'"
@@ -551,7 +551,7 @@ let navigate state =
                     printfn $"DAMAGE CONTROL REPORT {getDeviceName i} REPAIR COMPLETED"
 
         if rnd.NextDouble() <= 0.2 then
-            let device = fnr
+            let device = fnr rnd
 
             if rnd.NextDouble() < 0.6 then
                 let v = getDevice enterprise device

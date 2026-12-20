@@ -1,7 +1,12 @@
 module CoreTests
 
 open Expecto
+open System
 open Domain
+
+type private FixedRandom(value: double) =
+    inherit Random()
+    override _.NextDouble() = value
 
 [<Tests>]
 let deviceReaderTests =
@@ -103,6 +108,29 @@ let distanceTests =
             Expect.equal (Computer.getDistance 3.0 4.0) 5.0 "3-4-5 triangle"
             Expect.equal (Computer.getDistance -3.0 -4.0) 5.0 "negative coordinates square to the same distance"
             Expect.equal (Computer.getDistance 0.0 0.0) 0.0 "the same point has zero distance"
+        }
+    ]
+
+[<Tests>]
+let fnrTests =
+    testList "Domain.fnr" [
+        test "maps random fractions to devices 1 through 8" {
+            Expect.equal (Domain.fnr (FixedRandom 0.0)) 1 "lowest fraction maps to device 1"
+            Expect.equal (Domain.fnr (FixedRandom 0.5)) 5 "middle fraction maps to device 5"
+            Expect.equal (Domain.fnr (FixedRandom 0.999999)) 8 "highest fraction maps to device 8"
+        }
+
+        test "advances the supplied generator across repeated calls" {
+            let random = Random(20261220)
+            let values = [ for _ in 1..1000 -> Domain.fnr random ]
+
+            for value in values do
+                Expect.isTrue (value >= 1 && value <= 8) $"fnr returned out-of-range device {value}"
+
+            Expect.equal
+                (values |> Set.ofList)
+                (Set.ofList [ 1..8 ])
+                "repeated calls should reach every device instead of returning one fixed value"
         }
     ]
 

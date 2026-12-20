@@ -21,7 +21,7 @@ val initialKlingonShieldStrength: int
 
 val initialStardate: double
 
-val fnr: int
+val fnr: random: Random -> int
 
 val square: x: double -> double
 
