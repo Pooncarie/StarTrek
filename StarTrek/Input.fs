@@ -3,7 +3,10 @@
 open System
 open Domain
 
-let readLine() : string = Console.ReadLine().Trim().ToUpper();
+let readLine() : string =
+    match Console.ReadLine() with
+    | null -> raise (System.IO.EndOfStreamException("No more input is available."))
+    | line -> line.Trim().ToUpper()
 
 let private  getInteger (lineReader: unit -> string)  : int option =
     let str = lineReader()

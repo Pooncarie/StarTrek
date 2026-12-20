@@ -865,6 +865,43 @@ let starbaseFallbackTests =
     ]
 
 [<Tests>]
+let inputTests =
+    testList "Console input" [
+        test "readLine trims and uppercases a normal line" {
+            let result = withInput "  srs  \n" (fun () -> Input.readLine ())
+            Expect.equal result "SRS" "normal input should be trimmed and uppercased"
+        }
+
+        test "readLine reports end-of-input with EndOfStreamException" {
+            let mutable failure: exn option = None
+
+            try
+                withInput "" (fun () -> Input.readLine () |> ignore)
+            with ex ->
+                failure <- Some ex
+
+            match failure with
+            | Some (:? EndOfStreamException) -> ()
+            | Some ex -> failtest $"expected EndOfStreamException, got {ex.GetType().Name}"
+            | None -> failtest "reading past end-of-input should raise EndOfStreamException"
+        }
+
+        test "input helpers propagate end-of-input instead of throwing NullReferenceException" {
+            let mutable failure: exn option = None
+
+            try
+                withInput "" (fun () -> Input.inputInteger "NUMBER: " |> ignore)
+            with ex ->
+                failure <- Some ex
+
+            match failure with
+            | Some (:? EndOfStreamException) -> ()
+            | Some ex -> failtest $"expected EndOfStreamException, got {ex.GetType().Name}"
+            | None -> failtest "inputInteger should stop when input ends"
+        }
+    ]
+
+[<Tests>]
 let randomBoundsTests =
     testList "Random board bounds" [
         test "changeQuadrant can place objects in the eighth row or column" {

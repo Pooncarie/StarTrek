@@ -1032,7 +1032,10 @@ let mainLoop () =
 let main argv =
     printList (drawEnterprise ())
 
-    while true do
-        mainLoop ()
+    try
+        while true do
+            mainLoop ()
 
-    0
+        0
+    with :? System.IO.EndOfStreamException ->
+        0
