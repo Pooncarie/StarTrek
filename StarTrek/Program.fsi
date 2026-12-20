@@ -32,11 +32,15 @@ val navigateQuadrant: state: State -> x: int -> y: int -> warpFactor: double -> 
 
 val getDecimalPart: num: double -> double
 
+val normaliseCourse: course: double -> double option
+
+val getCourseVector: directions: int array2d -> course: double -> double * double
+
 val getCondition: state: State -> Condition
 
 val klingonsShooting: state: State -> State
 
-val navigateSector: state: State -> course: double -> warpFactor : double -> State
+val navigateSector: state: State -> course: double -> warpSpeed: int -> State
 
 val navigate: state: State -> State
 

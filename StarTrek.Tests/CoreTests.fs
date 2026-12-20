@@ -9,14 +9,17 @@ type private FixedRandom(value: double) =
     inherit Random()
     override _.NextDouble() = value
 
-let private runNavigate state input =
+let private withInput input action =
     let originalInput = Console.In
 
     try
         Console.SetIn(new StringReader(input))
-        Program.navigate state
+        action ()
     finally
         Console.SetIn(originalInput)
+
+let private runNavigate state input =
+    withInput input (fun () -> Program.navigate state)
 
 let private stateForWarp startQuadrant startSector energy shields =
     let state = State.createState
@@ -360,6 +363,70 @@ let warpEnergyAccountingTests =
             Expect.equal result.CurrentSector (7, 0) "the ship should be stopped at the perimeter"
             Expect.equal result.Enterprise.Energy 2986 "the failed crossing should cost only N=4 plus 10 energy"
             Expect.equal result.Enterprise.ShieldEnergy 0 "shields should remain unchanged"
+        }
+    ]
+
+[<Tests>]
+let courseParsingTests =
+    testList "Course parsing" [
+        test "normalises valid courses without wrapping fractional courses" {
+            Expect.equal (Program.normaliseCourse 1.0) (Some 0.0) "course 1 maps to direction index 0"
+            Expect.equal (Program.normaliseCourse 4.5) (Some 3.5) "fractional course is preserved"
+            Expect.equal (Program.normaliseCourse 8.5) (Some 7.5) "course 8.5 must not wrap to course 1"
+            match Program.normaliseCourse 8.999 with
+            | Some course -> Expect.floatClose Accuracy.high course 7.999 "courses below 9 remain fractional"
+            | None -> failtest "course 8.999 should be accepted as a fractional course"
+            Expect.equal (Program.normaliseCourse 9.0) (Some 0.0) "course 9 wraps to course 1"
+        }
+
+        test "rejects courses outside the BASIC range" {
+            Expect.equal (Program.normaliseCourse 0.999) None "course below 1 is invalid"
+            Expect.equal (Program.normaliseCourse 9.001) None "course above 9 is invalid"
+        }
+
+        test "getCourse accepts course 8.5 instead of wrapping it" {
+            let result = withInput "8.5\n" Program.getCourse
+            Expect.equal result (Some 7.5) "course 8.5 should remain a fractional course"
+        }
+    ]
+
+[<Tests>]
+let courseVectorTests =
+    testList "Course vector calculation" [
+        test "interpolates between the lower adjacent direction vectors" {
+            let directions = State.createState.DirectionArray
+            Expect.equal (Program.getCourseVector directions 0.0) (0.0, 1.0) "course 1 points north"
+            Expect.equal (Program.getCourseVector directions 1.5) (-1.0, 0.5) "course 2.5 is half-way north-west"
+            Expect.equal (Program.getCourseVector directions 3.5) (-0.5, -1.0) "course 4.5 is half-way west-south-west"
+            Expect.equal (Program.getCourseVector directions 7.5) (0.5, 1.0) "course 8.5 is half-way north-north-east"
+        }
+    ]
+
+[<Tests>]
+let fractionalMovementTests =
+    testList "Fractional navigation" [
+        test "accumulates the fractional vector over the whole warp" {
+            let state = stateForWarp (2, 2) (4, 4) 3000 0
+            let result = Program.navigateSector state 3.5 4
+
+            Expect.equal result.CurrentSector (2, 0) "course 4.5 at warp 0.5 ends at zero-based sector (2,0)"
+            Expect.equal result.Enterprise.SectorId (2, 0) "Enterprise SectorId should match the destination"
+
+            match (State.currentQuadrant result).Sectors[2, 0] with
+            | Sector.Enterprise enterprise -> Expect.equal enterprise.SectorId (2, 0) "destination cell should hold Enterprise"
+            | _ -> failtest "destination cell does not contain Enterprise"
+
+            match (State.currentQuadrant result).Sectors[4, 4] with
+            | Sector.EmptySpace _ -> ()
+            | _ -> failtest "the starting cell should be empty after movement"
+        }
+
+        test "uses both fractional components when they are not integers" {
+            let state = stateForWarp (2, 2) (4, 4) 3000 0
+            let result = Program.navigateSector state 1.5 4
+
+            Expect.equal result.CurrentSector (0, 6) "course 2.5 at warp 0.5 ends at zero-based sector (0,6)"
+            Expect.equal result.Enterprise.SectorId (0, 6) "Enterprise SectorId should match the destination"
         }
     ]
 

@@ -236,22 +236,41 @@ let startGame state =
     printList (startGameText state newState)
     newState
 
+let normaliseCourse course =
+    let wrapped = if course = 9.0 then 1.0 else course
+
+    if wrapped >= 1.0 && wrapped < 9.0 then
+        Some(wrapped - 1.0)
+    else
+        None
+
+let getCourseVector (directions: int array2d) course =
+    let lowerIndex = int course
+    let fraction = course - double lowerIndex
+
+    let x =
+        double directions[lowerIndex, 0]
+        + double (directions[lowerIndex + 1, 0] - directions[lowerIndex, 0]) * fraction
+
+    let y =
+        double directions[lowerIndex, 1]
+        + double (directions[lowerIndex + 1, 1] - directions[lowerIndex, 1]) * fraction
+
+    x, y
+
 let getCourse () : double option =
     let courseError () =
         printfn ""
         printfn "   LT. SULU REPORTS, 'INCORRECT COURSE DATA, SIR!'"
         printfn ""
 
-    let mutable course = (inputDouble "COURSE (1-9) ")
+    let course = inputDouble "COURSE (1-9) "
 
-    if course >= 8.5 then
-        course <- 1.0
-
-    if course < 1 || course > 8.999 then
+    match normaliseCourse course with
+    | Some adjustedCourse -> Some adjustedCourse
+    | None ->
         courseError ()
         None
-    else
-        Some(course - 1.0)
 
 let getWarp state : (int * double) option =
     let warpError warpSpeed =
@@ -406,122 +425,138 @@ let klingonsShooting state =
                 ShieldEnergy = shieldUnits
                 Condition = getCondition state } }
 
-let navigateSector state course warpFactor =
-    let icourse = int (Math.Round(double course))
-
-    let x1 =
-        int (
-            double state.DirectionArray[icourse, 0]
-            + double (state.DirectionArray[icourse + 1, 0] - state.DirectionArray[icourse, 0])
-              * getDecimalPart course
-        )
-
-    let x2 =
-        int (
-            double state.DirectionArray[icourse, 1]
-            + double (state.DirectionArray[icourse + 1, 1] - state.DirectionArray[icourse, 1])
-              * getDecimalPart course
-        )
-
-    let dockedWithStarbase state quadrant sector =
-        (* we have docked with starbase, update Energy, Torpedoes & ShieldEnergy to reflect this *)
-        printfn " SHIELDS DROPPED FOR DOCKING PURPOSES"
-
-        let newEnterprise =
-            copyEnterprise
-                { state.Enterprise with
-                    Energy = initialEnergy
-                    ShieldEnergy = initialShieldStrength
-                    Torpedoes = initialTorpedoes
-                    Condition = Condition.Docked
-                    SectorId = (fst state.CurrentSector + x1, snd state.CurrentSector + x2)
-                    IsDocked = true }
-
-        quadrant.Sectors
-        |> Array2D.iteri (fun i j s ->
-            match s with
-            | Enterprise _ ->
-                if i = fst state.CurrentSector + x1 && j = snd state.CurrentSector + x2 then
-                    quadrant.Sectors[i, j] <- sector
-
-                quadrant.Sectors.[i, j] <- createEmptySpace (i, j)
-            | _ -> ()
-
-            if i = fst state.CurrentSector + x1 && j = snd state.CurrentSector + x2 then
-                quadrant.Sectors[i, j] <- newEnterprise)
-
-        { state with
-            CurrentSector = (fst state.CurrentSector + x1, snd state.CurrentSector + x2)
-            Enterprise =
-                match newEnterprise with
-                | Enterprise e -> e
-                | _ -> state.Enterprise }
-
-    let moveEnterprise state quadrant =
-        let newState =
-            match state.Enterprise.IsDocked with
-            | true ->
-                match quadrant.Klingons > 0 with
-                | true ->
-                    { state with
-                        Enterprise =
-                            { state.Enterprise with
-                                IsDocked = false
-                                Condition = Condition.Red } }
-                | false ->
-                    { state with
-                        Enterprise =
-                            { state.Enterprise with
-                                IsDocked = false
-                                Condition = Condition.Green } }
-            | false -> state
-
-
-        quadrant.Sectors
-        |> Array2D.iteri (fun i j sector ->
-            match sector with
-            | Enterprise _ -> quadrant.Sectors[i, j] <- createEmptySpace (i, j)
-            | _ -> ()
-
-            if
-                i = fst newState.CurrentSector + int x1
-                && j = snd newState.CurrentSector + int x2
-            then
-                quadrant.Sectors[i, j] <-
-                    copyEnterprise
-                        { newState.Enterprise with
-                            SectorId = (i, j) })
-
-        { newState with
-            CurrentSector = (fst state.CurrentSector + int x1, snd state.CurrentSector + int x2) }
-
-    if
-        fst state.CurrentSector + x1 < 0
-        || fst state.CurrentSector + x1 >= maxSectors
-        || snd state.CurrentSector + x2 < 0
-        || snd state.CurrentSector + x2 >= maxSectors
-    then
-        navigateQuadrant state x1 x2 warpFactor
+let navigateSector state course warpSpeed =
+    if warpSpeed <= 0 then
+        state
     else
-        let quadrant =
-            state.Galaxy.Quadrants.[fst state.CurrentQuadrant, snd state.CurrentQuadrant]
+        let x1, x2 = getCourseVector state.DirectionArray course
+        let quadrant = currentQuadrant state
+        let startSector = state.CurrentSector
 
-        let sector =
-            quadrant.Sectors.[fst state.CurrentSector + x1, snd state.CurrentSector + x2]
+        let dockedWithStarbase state targetSector =
+            printfn " SHIELDS DROPPED FOR DOCKING PURPOSES"
 
-        match sector with
-        | Klingon k ->
-            printfn
-                $"WARP ENGINES SHUT DOWN AT SECTOR {fst state.CurrentSector + 1},{snd state.CurrentSector + 1} DUE TO BAD NAVIGATION"
+            let newEnterprise =
+                copyEnterprise
+                    { state.Enterprise with
+                        Energy = initialEnergy
+                        ShieldEnergy = initialShieldStrength
+                        Torpedoes = initialTorpedoes
+                        Condition = Condition.Docked
+                        SectorId = targetSector
+                        IsDocked = true }
 
-            state
-        | Star s ->
-            printfn
-                $"WARP ENGINES SHUT DOWN AT SECTOR {fst state.CurrentSector + 1},{snd state.CurrentSector + 1} DUE TO BAD NAVIGATION"
+            quadrant.Sectors
+            |> Array2D.iteri (fun i j sector ->
+                match sector with
+                | Enterprise _ -> quadrant.Sectors[i, j] <- createEmptySpace (i, j)
+                | _ -> ()
 
-            state
-        | Starbase s -> dockedWithStarbase state quadrant sector
-        | _ -> moveEnterprise state quadrant
+                if i = fst targetSector && j = snd targetSector then
+                    quadrant.Sectors[i, j] <- newEnterprise)
+
+            { state with
+                CurrentSector = targetSector
+                Enterprise =
+                    match newEnterprise with
+                    | Enterprise e -> e
+                    | _ -> state.Enterprise }
+
+        let moveEnterpriseTo state targetSector =
+            let newState =
+                match state.Enterprise.IsDocked with
+                | true ->
+                    match quadrant.Klingons > 0 with
+                    | true ->
+                        { state with
+                            Enterprise =
+                                { state.Enterprise with
+                                    IsDocked = false
+                                    Condition = Condition.Red } }
+                    | false ->
+                        { state with
+                            Enterprise =
+                                { state.Enterprise with
+                                    IsDocked = false
+                                    Condition = Condition.Green } }
+                | false -> state
+
+            quadrant.Sectors
+            |> Array2D.iteri (fun i j sector ->
+                match sector with
+                | Enterprise _ -> quadrant.Sectors[i, j] <- createEmptySpace (i, j)
+                | _ -> ()
+
+                if i = fst targetSector && j = snd targetSector then
+                    quadrant.Sectors[i, j] <-
+                        copyEnterprise
+                            { newState.Enterprise with
+                                SectorId = targetSector })
+
+            { newState with
+                CurrentSector = targetSector
+                Enterprise =
+                    { newState.Enterprise with
+                        SectorId = targetSector } }
+
+        quadrant.Sectors[fst startSector, snd startSector] <- createEmptySpace startSector
+        let mutable shipX = double (fst startSector)
+        let mutable shipY = double (snd startSector)
+        let mutable result: State option = None
+
+        for _ in 1..warpSpeed do
+            if result.IsNone then
+                let nextX = shipX + x1
+                let nextY = shipY + x2
+
+                if
+                    nextX < 0.0
+                    || nextX >= double maxSectors
+                    || nextY < 0.0
+                    || nextY >= double maxSectors
+                then
+                    quadrant.Sectors[fst startSector, snd startSector] <-
+                        copyEnterprise state.Enterprise
+
+                    let quadrantX, quadrantY = state.CurrentQuadrant
+                    let quadrantDeltaX = int (Math.Floor(nextX / double maxSectors))
+                    let quadrantDeltaY = int (Math.Floor(nextY / double maxSectors))
+                    let newQuadrant = (quadrantX + quadrantDeltaX, quadrantY + quadrantDeltaY)
+
+                    result <-
+                        if
+                            fst newQuadrant < 0
+                            || fst newQuadrant >= maxQuadrants
+                            || snd newQuadrant < 0
+                            || snd newQuadrant >= maxQuadrants
+                        then
+                            Some(navigateQuadrant state quadrantDeltaX quadrantDeltaY 0.0)
+                        else
+                            Some(changeQuadrant rnd state newQuadrant)
+                else
+                    let previousX = shipX
+                    let previousY = shipY
+                    shipX <- nextX
+                    shipY <- nextY
+                    let cellX = int shipX
+                    let cellY = int shipY
+
+                    match quadrant.Sectors[cellX, cellY] with
+                    | EmptySpace _ -> ()
+                    | Starbase _ -> result <- Some(dockedWithStarbase state (cellX, cellY))
+                    | Klingon _ | Star _ ->
+                        shipX <- previousX
+                        shipY <- previousY
+
+                        printfn
+                            $"WARP ENGINES SHUT DOWN AT SECTOR {int shipX + 1},{int shipY + 1} DUE TO BAD NAVIGATION"
+
+                        result <- Some(moveEnterpriseTo state (int shipX, int shipY))
+                    | Enterprise _ -> ()
+
+        match result with
+        | Some finishedState -> finishedState
+        | None -> moveEnterpriseTo state (int shipX, int shipY)
 
 let navigate state =
     let course = getCourse ()
@@ -585,8 +620,7 @@ let navigate state =
                         { s1 with
                             EndOfGameReason = Some Endings.TooLong }
 
-            for i = 0 to (int warpSpeed) - 1 do
-                s1 <- navigateSector s1 course warpFactor
+            s1 <- navigateSector s1 course warpSpeed
 
             shortRangeScan (useShieldEnergy s1 warpSpeed)
 
@@ -705,16 +739,13 @@ let photonTorpedoes state =
     let getCourse () : double option =
         let courseError = [ ""; "ENSIGN CHEKOV REPORTS, 'INCORRECT COURSE DATA, SIR!'"; "" ]
 
-        let mutable course = (inputDouble "PHOTON TORPEDO COURSE (1-8) ")
+        let course = inputDouble "PHOTON TORPEDO COURSE (1-8) "
 
-        if course >= 8.5 then
-            course <- 1.0
-
-        if course < 1 || course > 8.999 then
+        match normaliseCourse course with
+        | Some adjustedCourse -> Some adjustedCourse
+        | None ->
             printList courseError
             None
-        else
-            Some(course - 1.0)
 
     let canUsePhotonTorpedoes state =
         if state.Enterprise.Torpedoes > 0 then

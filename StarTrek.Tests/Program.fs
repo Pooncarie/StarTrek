@@ -4,4 +4,4 @@ open Expecto
 
 [<EntryPoint>]
 let main args =
-    runTestsInAssemblyWithCLIArgs [] args
+    runTestsInAssemblyWithCLIArgs [ CLIArguments.Sequenced ] args
