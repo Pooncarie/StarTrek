@@ -701,7 +701,7 @@ let private getKlingonsDestroyed (random: Random) state quadrant energy =
             else
                 printfn $"{int h} UNIT HIT ON KLINGON AT SECTOR {fst k.SectorId + 1}, {snd k.SectorId + 1}"
 
-                if k.ShieldStrength - int h < 0 then
+                if k.ShieldStrength - int h <= 0 then
                     printfn "**** KLINGON DESTROYED ****"
                     quadrant.Sectors[i, j] <- createEmptySpace (i, j)
                     klingonsDestroyed <- klingonsDestroyed + 1

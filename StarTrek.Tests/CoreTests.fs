@@ -655,6 +655,20 @@ let phaserTests =
 
             Expect.equal result.Enterprise.Energy 900 "operational shield control should not apply the random penalty"
         }
+
+        test "phaser damage reducing a Klingon to exactly zero shields destroys it" {
+            let state = stateForWarp (2, 2) (3, 3) 1000 5000 |> addKlingonAt (4, 3)
+
+            let result, _ =
+                captureOutput (fun () -> withInput "100\n" (fun () -> Program.firePhasers (FixedRandom 0.0) state))
+
+            Expect.equal result.TotalKlingons 0 "a Klingon at exactly zero shields should be destroyed"
+            Expect.equal (State.currentQuadrant result).Klingons 0 "the quadrant count should be updated"
+
+            match (State.currentQuadrant result).Sectors[4, 3] with
+            | Sector.EmptySpace _ -> ()
+            | _ -> failtest "the destroyed Klingon cell should be empty"
+        }
     ]
 
 [<Tests>]
