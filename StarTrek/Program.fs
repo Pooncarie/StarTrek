@@ -180,7 +180,7 @@ let changeQuadrant state newQuadrant =
     [ 0 .. quadrant.Klingons - 1 ]
     |> List.iter (fun x ->
         let newKlingonSector = randomSectorIndexs[x + cnt]
-        quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon randomSectorIndexs[cnt]
+        quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon rnd randomSectorIndexs[cnt]
         cnt <- cnt + 1)
 
     [ 0 .. quadrant.Starbases - 1 ]
@@ -529,7 +529,7 @@ let navigate state =
         [ 0 .. quadrant.Klingons - 1 ]
         |> List.iter (fun x ->
             let newKlingonSector = randomSectorIndexs[x + cnt]
-            quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon randomSectorIndexs[cnt]
+            quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon rnd randomSectorIndexs[cnt]
             cnt <- cnt + 1)
 
     (* 2702 *)

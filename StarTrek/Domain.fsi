@@ -17,7 +17,7 @@ val initialShieldStrength: int
 
 val initialTorpedoes: int
 
-val initialKlingonShieldStrength: int
+val rollKlingonShieldStrength: random: Random -> int
 
 val initialStardate: double
 

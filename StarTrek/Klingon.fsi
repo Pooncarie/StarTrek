@@ -1,5 +1,6 @@
 module Klingon
 open Domain
+open System
 
 [<Struct>]
 type Klingon =
@@ -9,6 +10,6 @@ type Klingon =
       Symbol : string
     }
 
-val createKlingon: int * int -> Klingon
+val createKlingon: random: Random -> sectorId: SectorId -> Klingon
 
 val copyKlingon: klingon: Klingon -> Klingon

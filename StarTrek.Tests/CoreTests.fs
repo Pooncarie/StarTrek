@@ -135,6 +135,39 @@ let fnrTests =
     ]
 
 [<Tests>]
+let klingonShieldTests =
+    testList "Klingon shield strength" [
+        test "rolls a strength within the BASIC range" {
+            Expect.equal
+                (Klingon.createKlingon (FixedRandom 0.0) (0, 0)).ShieldStrength
+                100
+                "lowest fraction maps to 100 shields"
+
+            Expect.equal
+                (Klingon.createKlingon (FixedRandom 0.5) (0, 0)).ShieldStrength
+                200
+                "middle fraction maps to 200 shields"
+
+            Expect.equal
+                (Klingon.createKlingon (FixedRandom 0.999999) (0, 0)).ShieldStrength
+                299
+                "highest fraction maps to 299 shields after integer truncation"
+        }
+
+        test "rolls a fresh shield strength for each Klingon" {
+            let random = Random(20261220)
+            let strengths = [ for i in 1..100 -> (Klingon.createKlingon random (i, i)).ShieldStrength ]
+
+            for strength in strengths do
+                Expect.isTrue (strength >= 100 && strength <= 299) $"shield strength {strength} is out of range"
+
+            Expect.isTrue
+                ((strengths |> Set.ofList |> Set.count) > 1)
+                "repeated Klingon creation should not reuse one shield strength"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {

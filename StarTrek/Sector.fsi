@@ -2,6 +2,7 @@ module Sector
 
 open Domain
 open Klingon
+open System
 open Enterprise
 open Star
 open Starbase
@@ -15,7 +16,7 @@ type Sector =
     | EmptySpace of EmptySpace
 
 val createEmptySpace: sectorId: SectorId -> Sector
-val createKlingon: sectorId: SectorId -> Sector
+val createKlingon: random: Random -> sectorId: SectorId -> Sector
 val createStar: sectorId: SectorId -> Sector 
 val createStarbase: sectorId: SectorId -> Sector
 val createEnterprise: sectorId: SectorId -> Sector

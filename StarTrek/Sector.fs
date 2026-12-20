@@ -1,6 +1,7 @@
 ﻿module Sector
 
 open Klingon
+open System
 open Enterprise
 open Star
 open Starbase
@@ -15,7 +16,7 @@ type Sector =
 
 
 let createEmptySpace sectorId = EmptySpace (EmptySpace.createEmptySpace sectorId)
-let createKlingon sectorId = Klingon (Klingon.createKlingon sectorId)
+let createKlingon (random: Random) sectorId = Klingon (Klingon.createKlingon random sectorId)
 let createStar sectorId = Star (Star.createStar sectorId)
 let createStarbase sectorId = Starbase (Starbase.createStarbase sectorId)
 let createEnterprise sectorId = Enterprise (Enterprise.createEnterprise sectorId)

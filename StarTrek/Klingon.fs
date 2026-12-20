@@ -1,6 +1,7 @@
 ﻿module Klingon
 
 open Domain
+open System
 
 [<Literal>]
 let private symbol = "<K>"
@@ -12,9 +13,9 @@ type Klingon = {
     Symbol : string
 }
 
-let createKlingon sectorId =  { 
+let createKlingon (random: Random) sectorId =  {
     SectorId = sectorId; 
-    ShieldStrength =  initialKlingonShieldStrength 
+    ShieldStrength =  rollKlingonShieldStrength random
     Symbol = symbol
     }
 
