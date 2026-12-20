@@ -310,8 +310,9 @@ let startGameText state newState =
 
 let startGame (random: Random) state =
     let newQuadrant = (random.Next(0, maxQuadrants), random.Next(0, maxQuadrants))
-    let newState = changeQuadrant random state newQuadrant
-    printList (startGameText state newState)
+    let preparedState = ensureAtLeastOneStarbase state newQuadrant
+    let newState = changeQuadrant random preparedState newQuadrant
+    printList (startGameText preparedState newState)
     newState
 
 let normaliseCourse course =

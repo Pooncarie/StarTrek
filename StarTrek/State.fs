@@ -28,6 +28,23 @@ type State = {
 
 let currentQuadrant state = state.Galaxy.Quadrants.[fst state.CurrentQuadrant, snd state.CurrentQuadrant]
 
+let ensureAtLeastOneStarbase state quadrantId =
+    if state.TotalStarbases > 0 then
+        state
+    else
+        let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+        let extraKlingons = if quadrant.Klingons < 2 then 1 else 0
+
+        state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <-
+            { quadrant with
+                Starbases = quadrant.Starbases + 1
+                Klingons = quadrant.Klingons + extraKlingons }
+
+        { state with
+            TotalStarbases = state.TotalStarbases + 1
+            TotalKlingons = state.TotalKlingons + extraKlingons
+            InitialKlingons = state.InitialKlingons + extraKlingons }
+
 let createState = 
     let createGalaxy = { Quadrants = Array2D.init maxQuadrants maxQuadrants (fun i j -> createQuadrant i j) }
 

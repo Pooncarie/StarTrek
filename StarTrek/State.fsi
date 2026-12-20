@@ -35,3 +35,5 @@ val getStarbases: state: State -> Starbase list
 val createState: State
 
 val currentQuadrant: state: State -> Quadrant
+
+val ensureAtLeastOneStarbase: state: State -> quadrantId: QuadrantId -> State

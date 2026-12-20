@@ -86,6 +86,25 @@ let private stateWithTwoKlingons shields =
     state.Galaxy.Quadrants[2, 2] <- { quadrant with Klingons = 2 }
     { state with TotalKlingons = 2 }
 
+let private emptyGalaxyState () =
+    let quadrants =
+        Array2D.init maxQuadrants maxQuadrants (fun i j ->
+            { Quadrant.createQuadrant i j with
+                Klingons = 0
+                Starbases = 0
+                Stars = 0 })
+
+    let baseState = State.createState
+
+    let galaxy: State.Galaxy = { Quadrants = quadrants }
+
+    { baseState with
+        Galaxy = galaxy
+        TotalKlingons = 0
+        InitialKlingons = 0
+        TotalStarbases = 0
+        TotalStars = 0 }
+
 [<Tests>]
 let deviceReaderTests =
     testList "Enterprise.getDevice" [
@@ -776,6 +795,72 @@ let deviceRepairTests =
 
             Expect.floatClose Accuracy.high repaired.WarpEngines 0.0 "fractional repair should bring the device to zero"
             Expect.isTrue (output.Contains("WARP ENGINES REPAIR COMPLETED")) "zero is repaired and should report completion"
+        }
+    ]
+
+[<Tests>]
+let starbaseFallbackTests =
+    testList "No-starbase galaxy fallback" [
+        test "adds one starbase without an extra Klingon when the quadrant already has two" {
+            let state = emptyGalaxyState ()
+            let quadrantId = (3, 4)
+            let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+            state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Klingons = 2 }
+            let state = { state with TotalKlingons = 2; InitialKlingons = 2 }
+
+            let result = State.ensureAtLeastOneStarbase state quadrantId
+            let updated = result.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+
+            Expect.equal updated.Starbases 1 "fallback should add a starbase"
+            Expect.equal updated.Klingons 2 "two existing Klingons should not receive an extra ship"
+            Expect.equal result.TotalStarbases 1 "total starbase count should be updated"
+            Expect.equal result.TotalKlingons 2 "total Klingon count should be unchanged"
+            Expect.equal result.InitialKlingons 2 "initial Klingon count should be unchanged"
+        }
+
+        test "adds one Klingon as well when the starting quadrant has fewer than two" {
+            let state = emptyGalaxyState ()
+            let quadrantId = (3, 4)
+            let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+            state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Klingons = 1 }
+            let state = { state with TotalKlingons = 1; InitialKlingons = 1 }
+
+            let result = State.ensureAtLeastOneStarbase state quadrantId
+            let updated = result.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+
+            Expect.equal updated.Starbases 1 "fallback should add a starbase"
+            Expect.equal updated.Klingons 2 "fallback should add one Klingon to a weak starting quadrant"
+            Expect.equal result.TotalStarbases 1 "total starbase count should be updated"
+            Expect.equal result.TotalKlingons 2 "total Klingon count should include the extra Klingon"
+            Expect.equal result.InitialKlingons 2 "initial Klingon count should include the extra Klingon"
+        }
+
+        test "does not add a fallback starbase when the galaxy already has one" {
+            let state = emptyGalaxyState ()
+            let existingBaseQuadrant = (0, 0)
+            let targetQuadrant = (3, 4)
+            let quadrant = state.Galaxy.Quadrants[fst existingBaseQuadrant, snd existingBaseQuadrant]
+
+            state.Galaxy.Quadrants[fst existingBaseQuadrant, snd existingBaseQuadrant] <-
+                { quadrant with Starbases = 1 }
+
+            let state = { state with TotalStarbases = 1 }
+            let result = State.ensureAtLeastOneStarbase state targetQuadrant
+
+            Expect.equal (result.Galaxy.Quadrants[fst targetQuadrant, snd targetQuadrant]).Starbases 0 "no second starbase should be added"
+            Expect.equal result.TotalStarbases 1 "existing total starbase count should be preserved"
+        }
+
+        test "startGame prepares a starbase and conditional extra Klingon in the chosen quadrant" {
+            let state = emptyGalaxyState ()
+            let result, _ = captureOutput (fun () -> Program.startGame (Random(20261220)) state)
+            let chosenQuadrant = State.currentQuadrant result
+
+            Expect.equal chosenQuadrant.Starbases 1 "the starting quadrant should contain the fallback starbase"
+            Expect.equal chosenQuadrant.Klingons 1 "an empty starting quadrant should gain the fallback Klingon"
+            Expect.equal result.TotalStarbases 1 "galaxy starbase total should be one"
+            Expect.equal result.TotalKlingons 1 "galaxy Klingon total should include the extra ship"
+            Expect.equal result.InitialKlingons 1 "K7 should include the fallback Klingon"
         }
     ]
 
