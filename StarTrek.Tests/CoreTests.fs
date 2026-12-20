@@ -39,6 +39,14 @@ let private stateForWarp startQuadrant startSector energy shields =
                 Energy = energy
                 ShieldEnergy = shields } }
 
+let private addKlingonAt position (state: State.State) =
+    let quadrantId = state.CurrentQuadrant
+    let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+    let klingon = Klingon.createKlingon (FixedRandom 0.5) position
+    quadrant.Sectors[fst position, snd position] <- Sector.Klingon klingon
+    state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <- { quadrant with Klingons = 1 }
+    { state with TotalKlingons = 1 }
+
 [<Tests>]
 let deviceReaderTests =
     testList "Enterprise.getDevice" [
@@ -427,6 +435,56 @@ let fractionalMovementTests =
 
             Expect.equal result.CurrentSector (0, 6) "course 2.5 at warp 0.5 ends at zero-based sector (0,6)"
             Expect.equal result.Enterprise.SectorId (0, 6) "Enterprise SectorId should match the destination"
+        }
+    ]
+
+[<Tests>]
+let photonTorpedoTests =
+    testList "Photon torpedoes" [
+        test "invalid course leaves resources and state unchanged" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (5, 5)
+            let result = withInput "0\n" (fun () -> Program.photonTorpedoes state)
+            Expect.equal result state "invalid course must not change state or trigger retaliation"
+        }
+
+        test "zero torpedoes leaves resources and state unchanged" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 3000 1000
+                |> addKlingonAt (5, 5)
+                |> fun current ->
+                    { current with
+                        Enterprise = { current.Enterprise with Torpedoes = 0 } }
+
+            let result = Program.photonTorpedoes state
+            Expect.equal result state "an empty tube must not change state or trigger retaliation"
+        }
+
+        test "damaged photon tubes leave resources and state unchanged" {
+            let state =
+                stateForWarp (2, 2) (3, 3) 3000 1000
+                |> addKlingonAt (5, 5)
+                |> fun current ->
+                    { current with
+                        Enterprise = { current.Enterprise with PhotonTubes = -1.0 } }
+
+            let result = Program.photonTorpedoes state
+            Expect.equal result state "damaged tubes must not change state or trigger retaliation"
+        }
+
+        test "valid fractional shot follows the interpolated vector and consumes one torpedo" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (3, 2)
+            let result = withInput "4.5\n" (fun () -> Program.photonTorpedoes state)
+
+            Expect.equal result.Enterprise.Energy 2998 "a fired torpedo costs two energy"
+            Expect.equal result.Enterprise.Torpedoes 9 "a fired torpedo consumes one torpedo"
+            Expect.equal result.TotalKlingons 0 "the fractional torpedo path should hit the Klingon"
+
+            let quadrant = State.currentQuadrant result
+            Expect.equal quadrant.Klingons 0 "the quadrant should contain no remaining Klingons"
+
+            match quadrant.Sectors[3, 2] with
+            | Sector.EmptySpace _ -> ()
+            | _ -> failtest "the destroyed Klingon cell should be empty"
         }
     ]
 

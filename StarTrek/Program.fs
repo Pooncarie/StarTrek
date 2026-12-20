@@ -768,17 +768,7 @@ let photonTorpedoes state =
     let mutable newState = state
 
     if canFire then
-        let icourse = int (Math.Round course)
-
-        let x1 =
-            double state.DirectionArray[icourse, 0]
-            + (double (state.DirectionArray[icourse + 1, 0] - state.DirectionArray[icourse, 0])
-               * getDecimalPart course)
-
-        let x2 =
-            double state.DirectionArray[icourse, 1]
-            + (double (state.DirectionArray[icourse + 1, 1] - state.DirectionArray[icourse, 1])
-               * getDecimalPart course)
+        let x1, x2 = getCourseVector state.DirectionArray course
 
         let mutable x = double (fst state.CurrentSector)
         let mutable y = double (snd state.CurrentSector)
@@ -836,17 +826,19 @@ let photonTorpedoes state =
                         false
                     | _ -> false
 
-    let s1 =
-        { newState with
-            TotalKlingons = (state.TotalKlingons - klingonsDestroyed)
-            TotalStarbases = (state.TotalStarbases - starbasesDestroyed)
-            Enterprise =
-                { state.Enterprise with
-                    Energy = state.Enterprise.Energy - 2
-                    Condition = getCondition state
-                    Torpedoes = state.Enterprise.Torpedoes - 1 } }
+        let s1 =
+            { newState with
+                TotalKlingons = (state.TotalKlingons - klingonsDestroyed)
+                TotalStarbases = (state.TotalStarbases - starbasesDestroyed)
+                Enterprise =
+                    { state.Enterprise with
+                        Energy = state.Enterprise.Energy - 2
+                        Condition = getCondition state
+                        Torpedoes = state.Enterprise.Torpedoes - 1 } }
 
-    shortRangeScan (klingonsShooting s1)
+        shortRangeScan (klingonsShooting s1)
+    else
+        state
 
 (* 5530 *)
 let shieldControl state =
