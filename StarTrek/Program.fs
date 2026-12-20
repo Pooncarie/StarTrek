@@ -1005,27 +1005,29 @@ let mainLoop () =
             Function = endOfGame
             Exit = true } ]
 
-    let mutable state = startGame rnd createState
-    state <- shortRangeScan state
-
-    while true do
+    let rec runGame state =
         let cmd = inputValidMenuOption "COMMAND? " menu
 
-        match cmd.Exit with
-        | true ->
-            state <-
+        let nextState =
+            if cmd.Exit then
                 cmd.Function
                     { state with
                         EndOfGameReason = Some Endings.Quit }
-        | false -> state <- cmd.Function state
+            else
+                cmd.Function state
 
-        if state.TotalKlingons = 0 then
-            state <-
-                endOfGame
-                    { state with
-                        EndOfGameReason = Some Endings.Won }
+        if nextState.TotalKlingons = 0 then
+            endOfGame
+                { nextState with
+                    EndOfGameReason = Some Endings.Won }
+            |> ignore
+        else
+            checkForFatalErrors nextState
+            runGame nextState
 
-        checkForFatalErrors state
+    startGame rnd createState
+    |> shortRangeScan
+    |> runGame
 
 
 [<EntryPoint>]
