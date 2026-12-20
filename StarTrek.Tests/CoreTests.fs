@@ -899,6 +899,41 @@ let inputTests =
             | Some ex -> failtest $"expected EndOfStreamException, got {ex.GetType().Name}"
             | None -> failtest "inputInteger should stop when input ends"
         }
+
+        test "inputInteger retries after invalid text until a valid integer is entered" {
+            let result, output =
+                captureOutput (fun () -> withInput "abc\n42\n" (fun () -> Input.inputInteger "NUMBER: "))
+
+            Expect.equal result 42 "valid integer should be returned"
+            Expect.equal (output.Split("!NUMBER EXPECTED - RETRY INPUT LINE").Length - 1) 1 "invalid input should print one retry notice"
+        }
+
+        test "inputDouble retries after invalid text until a valid number is entered" {
+            let result, output =
+                captureOutput (fun () -> withInput "nope\n3.5\n" (fun () -> Input.inputDouble "NUMBER: "))
+
+            Expect.equal result 3.5 "valid double should be returned"
+            Expect.equal (output.Split("!NUMBER EXPECTED - RETRY INPUT LINE").Length - 1) 1 "invalid input should print one retry notice"
+        }
+
+        test "inputDoubleInRange retries until a number inside the range is entered" {
+            let result, output =
+                captureOutput (fun () ->
+                    withInput "1.5\n1\n" (fun () -> Input.inputDoubleInRange "NUMBER: " [ 0.0; 1.0; 2.0 ]))
+
+            Expect.equal result 1.0 "allowed value should be returned"
+            Expect.equal (output.Split("EXPECTED - RETRY INPUT LINE").Length - 1) 1 "out-of-range input should print one retry notice"
+        }
+
+        test "inputCoordinate parses two numbers and validates the sector range" {
+            let valid = withInput "3,4\n" (fun () -> Input.inputCoordinate "COORD: ")
+            let outOfRange = withInput "0,4\n" (fun () -> Input.inputCoordinate "COORD: ")
+            let malformed = withInput "bad\n" (fun () -> Input.inputCoordinate "COORD: ")
+
+            Expect.equal valid (Some(3.0, 4.0)) "two valid coordinates should be returned"
+            Expect.equal outOfRange None "out-of-range coordinates should be rejected"
+            Expect.equal malformed None "malformed coordinates should be rejected"
+        }
     ]
 
 [<Tests>]

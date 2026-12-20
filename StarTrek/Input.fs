@@ -8,35 +8,20 @@ let readLine() : string =
     | null -> raise (System.IO.EndOfStreamException("No more input is available."))
     | line -> line.Trim().ToUpper()
 
-let private  getInteger (lineReader: unit -> string)  : int option =
-    let str = lineReader()
-    let mutable num = 0
+let private getInteger (lineReader: unit -> string) : int option =
+    match Int32.TryParse(lineReader()) with
+    | true, value -> Some value
+    | false, _ -> None
 
-    if Int32.TryParse(str, &num) then
-        Some num
-    else
-       None
+let private getDouble (lineReader: unit -> string) : double option =
+    match Double.TryParse(lineReader()) with
+    | true, value -> Some value
+    | false, _ -> None
 
-let private  getDouble (lineReader: unit -> string)  : double option =
-    let str = lineReader()
-    let mutable num = 0.0
-
-    if Double.TryParse(str, &num) then
-        Some num
-    else
-        None
-
-let private getDoubleInRange (lineReader: unit -> string)  range : double option =
-    let str = lineReader()
-    let mutable num = 0.0
-
-    if Double.TryParse(str, &num) then
-        if range |> List.contains num then
-            Some num
-        else
-            None
-    else
-        None
+let private getDoubleInRange (lineReader: unit -> string) range : double option =
+    match Double.TryParse(lineReader()) with
+    | true, value when range |> List.contains value -> Some value
+    | _ -> None
 
 let getStringInRange (lineReader: unit -> string)  range : string option =
     let str = lineReader()
@@ -45,49 +30,39 @@ let getStringInRange (lineReader: unit -> string)  range : string option =
     else
         None
 
+let private inputUntilValid (prompt : string) (errorMessage : string) (parse : unit -> 'T option) =
+    let rec loop () =
+        printf "%s" prompt
+
+        match parse () with
+        | Some value -> value
+        | None ->
+            printfn "%s" errorMessage
+            loop ()
+
+    loop ()
+
 let inputInteger (prompt : string) =
-    let mutable isOk = false
-    let mutable num = 0
-    while not isOk do
-        printf $"{prompt}"
-        getInteger readLine |> function
-            | Some x -> num <- x; isOk <- true
-            | None -> printfn "!NUMBER EXPECTED - RETRY INPUT LINE"; isOk <- false
-    num
+    inputUntilValid prompt "!NUMBER EXPECTED - RETRY INPUT LINE" (fun () -> getInteger readLine)
 
 let inputDouble (prompt : string) =
-    let mutable isOk = false
-    let mutable num = 0.0
-    while not isOk do
-        printf $"{prompt}"
-        getDouble readLine |> function
-            | Some x -> num <- x; isOk <- true
-            | None -> printfn "!NUMBER EXPECTED - RETRY INPUT LINE"; isOk <- false
-    num
+    inputUntilValid prompt "!NUMBER EXPECTED - RETRY INPUT LINE" (fun () -> getDouble readLine)
 
 let inputDoubleInRange (prompt : string) range =
-    let mutable num = 0.0
-    let mutable isOk = false
+    let errorMessage =
+        $"!NUMBER IN {range |> List.min} - {range |> List.max} EXPECTED - RETRY INPUT LINE"
 
-    while not isOk do
-        printf $"{prompt}"
-        getDoubleInRange readLine range |> function
-            | Some x -> num <- x; isOk <- true
-            | None -> printfn $"!NUMBER IN {range |> List.min} - {range |> List.max} EXPECTED - RETRY INPUT LINE"; isOk <- false
-
-    num
+    inputUntilValid prompt errorMessage (fun () -> getDoubleInRange readLine range)
 
 let inputString (prompt : string) =
-    printf $"{prompt}"
+    printf "%s" prompt
     readLine()
 
 
 
 let inputCoordinate (prompt : string) =
-    printf $"{prompt}"
+    printf "%s" prompt
     let str = readLine()
-    let mutable numX = 0.0
-    let mutable numY = 0.0
     let bits = str.Split(',')
 
     if bits.Length <> 2 then
@@ -95,13 +70,10 @@ let inputCoordinate (prompt : string) =
     else
         let x = bits.[0].Trim()
         let y = bits.[1].Trim()
-        if Double.TryParse(x, &numX) then
-            if Double.TryParse(y, &numY) then
-                if sectorRange |> List.contains(int numX-1) && sectorRange |> List.contains(int  numY-1) then
-                    Some (numX, numY)
-                else
-                    None
-            else
-                None
-        else
-            None
+
+        match Double.TryParse(x), Double.TryParse(y) with
+        | (true, numX), (true, numY)
+            when sectorRange |> List.contains(int numX - 1)
+                 && sectorRange |> List.contains(int numY - 1) ->
+            Some(numX, numY)
+        | _ -> None
