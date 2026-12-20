@@ -717,7 +717,7 @@ let private getKlingonsDestroyed (random: Random) state quadrant energy =
     klingonsDestroyed
 
 let firePhasers (random: Random) state =
-    let getPhaserUnits =
+    let getPhaserUnits () =
         let energy = state.Enterprise.Energy
         printfn $"ENERGY AVAILABLE = {energy} UNITS"
         inputDoubleInRange "NUMBER OF UNITS TO FIRE: " [ 0..energy ]
@@ -738,7 +738,7 @@ let firePhasers (random: Random) state =
 
             printfn "PHASERS LOCKED ON TARGET;  "
 
-            let mutable energyUsed = getPhaserUnits
+            let mutable energyUsed = getPhaserUnits ()
 
             if state.Enterprise.ShieldControl < 0 then
                 energyUsed <- energyUsed * random.NextDouble()

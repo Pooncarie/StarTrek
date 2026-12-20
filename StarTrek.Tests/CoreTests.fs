@@ -669,6 +669,34 @@ let phaserTests =
             | Sector.EmptySpace _ -> ()
             | _ -> failtest "the destroyed Klingon cell should be empty"
         }
+
+        test "inoperable phaser control rejects the command without prompting for energy" {
+            let state = stateWithTwoKlingons 5000
+
+            let state =
+                { state with
+                    Enterprise = { state.Enterprise with PhaserControl = -1.0 } }
+
+            let result, output =
+                captureOutput (fun () -> withInput "" (fun () -> Program.firePhasers (FixedRandom 0.5) state))
+
+            Expect.isTrue (output.Contains("PHASER CONTROL IS INOPERABLE")) "inoperable notice should be printed"
+            Expect.isFalse (output.Contains("NUMBER OF UNITS TO FIRE")) "energy prompt must not be shown"
+            Expect.isFalse (output.Contains("ENERGY AVAILABLE")) "energy availability must not be printed"
+            Expect.equal result state "state should be unchanged"
+        }
+
+        test "no enemy ships rejects the command without prompting for energy" {
+            let state = stateForWarp (2, 2) (3, 3) 1000 5000
+
+            let result, output =
+                captureOutput (fun () -> withInput "" (fun () -> Program.firePhasers (FixedRandom 0.5) state))
+
+            Expect.isTrue (output.Contains("SENSORS SHOW NO ENEMY SHIPS")) "no-enemy report should be printed"
+            Expect.isFalse (output.Contains("NUMBER OF UNITS TO FIRE")) "energy prompt must not be shown"
+            Expect.isFalse (output.Contains("ENERGY AVAILABLE")) "energy availability must not be printed"
+            Expect.equal result state "state should be unchanged"
+        }
     ]
 
 [<Tests>]
