@@ -765,7 +765,7 @@ let photonTorpedoes state =
     let (canFire, course) = canUsePhotonTorpedoes state
     let mutable klingonsDestroyed = 0
     let mutable starbasesDestroyed = 0
-    let mutable newState = state
+    let newState = state
 
     if canFire then
         let x1, x2 = getCourseVector state.DirectionArray course
@@ -805,7 +805,6 @@ let photonTorpedoes state =
                         false
                     | Star s ->
                         printfn $"STAR AT {x3 + 1}, {y3 + 1} ABSORBED TORPEDO ENERGY."
-                        newState <- klingonsShooting state
                         false
                     | Starbase s ->
                         printfn $"*** STARBASE DESTROYED ***"

@@ -18,6 +18,17 @@ let private withInput input action =
     finally
         Console.SetIn(originalInput)
 
+let private captureOutput action =
+    let originalOutput = Console.Out
+    let writer = new StringWriter()
+
+    try
+        Console.SetOut(writer)
+        let result = action ()
+        result, writer.ToString()
+    finally
+        Console.SetOut(originalOutput)
+
 let private runNavigate state input =
     withInput input (fun () -> Program.navigate state)
 
@@ -485,6 +496,22 @@ let photonTorpedoTests =
             match quadrant.Sectors[3, 2] with
             | Sector.EmptySpace _ -> ()
             | _ -> failtest "the destroyed Klingon cell should be empty"
+        }
+
+        test "a star-absorbed shot triggers exactly one retained Klingon volley" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 1000 |> addKlingonAt (6, 6)
+            (State.currentQuadrant state).Sectors[3, 4] <- Sector.createStar (3, 4)
+
+            let result, output =
+                captureOutput (fun () -> withInput "1\n" (fun () -> Program.photonTorpedoes state))
+
+            let hitCount =
+                output.Split("UNIT HIT ON ENTERPRISE", StringSplitOptions.None).Length - 1
+
+            Expect.equal hitCount 1 "Klingons should fire one volley after a star absorbs the torpedo"
+            Expect.isTrue (result.Enterprise.ShieldEnergy < state.Enterprise.ShieldEnergy) "the volley damage should be retained"
+            Expect.equal result.Enterprise.Energy 2998 "a fired torpedo still costs two energy"
+            Expect.equal result.Enterprise.Torpedoes 9 "a fired torpedo still consumes one torpedo"
         }
     ]
 
