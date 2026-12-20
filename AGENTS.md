@@ -25,15 +25,17 @@ will act on it confidently.
 - **Runtime:** .NET SDK `11.0.101` is installed; `StarTrek/StarTrek.fsproj` targets
   `net11.0` (.NET runtime 11.0.1 is installed). There is no `global.json`, so the
   SDK floats to whatever is installed `⟨decide: pin the SDK⟩`.
-- **Solution:** `StarTrek.sln` contains one project, `StarTrek` — an SDK-style F#
-  console executable in `StarTrek\StarTrek.fsproj`.
+- **Solution:** `StarTrek.sln` contains `StarTrek` — an SDK-style F# console
+  executable in `StarTrek\StarTrek.fsproj` — and `StarTrek.Tests`, its Expecto
+  test project.
 - **Build:** `dotnet build StarTrek.sln`. Confirmed 0 warnings, 0 errors
   (verified with `-p:NuGetAudit=false`; the vulnerability-audit feed was
   unreachable on the build machine, producing an environmental `NU1900`).
   Building `StarTrek\StarTrek.fsproj` directly also works.
-- **Tests:** there is no test project and no automated test suite. `dotnet test`
-  is not verification here. Exercise affected gameplay paths explicitly
-  `⟨decide: add an automated test project⟩`.
+- **Tests:** `StarTrek.Tests\StarTrek.Tests.fsproj` is an Expecto console-runner
+  project targeting `net11.0` and referencing the game project. Run
+  `dotnet run --project StarTrek.Tests\StarTrek.Tests.fsproj`. `dotnet test` does
+  not discover these tests and is not verification here.
 - **Entry point:** `StarTrek/Program.fs` (`main`) is an interactive console game
   loop. Input comes from standard input and output goes to the console.
 - **Source layout:** 15 `.fs` modules, each with a matching `.fsi` signature file.
@@ -44,9 +46,10 @@ will act on it confidently.
   library-computer commands.
 - **F# structure:** update a module's `.fsi` whenever its public surface changes.
   A new file needs both entries in the project file, in dependency order.
-- **Dependencies:** no `PackageReference`s; the project uses only the .NET/F#
-  standard libraries. There is no central package management. Adding a package
-  needs approval; prefer the standard library.
+- **Dependencies:** the game project has no `PackageReference`s and uses only the
+  .NET/F# standard libraries. The test project references `Expecto` `11.1.1`
+  (approved by the owner). There is no central package management. Adding another
+  package needs approval; prefer the standard library and existing packages.
 - **Formatting:** no `.editorconfig`, Fantomas configuration or tool manifest.
   Match the surrounding code `⟨decide: adopt a formatter⟩`.
 - **Game state and effects:** `State` and `Galaxy` are passed explicitly and are
@@ -69,15 +72,19 @@ will act on it confidently.
 
 A code change is not complete until:
 
-1. `dotnet build StarTrek.sln` succeeds with 0 errors, and any new
-   warnings have been investigated.
-2. The affected behaviour has been exercised through the console game or a
-   focused script/self-check, including a relevant failure path where one exists.
+1. `dotnet build StarTrek.sln` succeeds with 0 errors, and any new warnings have
+   been investigated.
+2. `dotnet run --project StarTrek.Tests\StarTrek.Tests.fsproj` passes with
+   0 failed and 0 errored tests. Add or update deterministic regression tests
+   for the affected behaviour first where practical, including a failure path
+   where one exists.
+3. For behaviour not covered by tests, exercise it through the console game or a
+   focused script/self-check.
 
-Report the exact commands and the observed result. There is currently no
-automated test runner; do not present a build alone as proof that gameplay
-changed correctly. If either check cannot run, say so and mark the change
-unverified. Never describe output you did not see.
+Report the exact commands and observed results, including the number of tests
+passed. A build alone is not proof that gameplay changed correctly. If any check
+cannot run, say so and mark the change unverified. Never describe output you did
+not see.
 
 ---
 
