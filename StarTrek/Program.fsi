@@ -16,7 +16,9 @@ val checkForFatalErrors: state: State -> unit
 
 val shortRangeScan: state: State -> State
 
-val changeQuadrant: state: State -> int * int -> State
+val changeQuadrant: random: System.Random -> state: State -> int * int -> State
+
+val moveKlingons: random: System.Random -> quadrant: Quadrant -> unit
 
 val startGame: state: State -> State
 

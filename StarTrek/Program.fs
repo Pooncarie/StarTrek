@@ -141,10 +141,10 @@ let shortRangeScan state =
     printList srs
     state
 
-let changeQuadrant state newQuadrant =
+let changeQuadrant (random: Random) state newQuadrant =
 
     let randomSectorIndexs =
-        Seq.initInfinite (fun _ -> (rnd.Next(0, maxSectors - 1), rnd.Next(0, maxSectors - 1)))
+        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors - 1), random.Next(0, maxSectors - 1)))
         |> Seq.distinct
         |> Seq.take (40)
         |> Seq.toArray
@@ -178,21 +178,21 @@ let changeQuadrant state newQuadrant =
     cnt <- cnt + 1
 
     [ 0 .. quadrant.Klingons - 1 ]
-    |> List.iter (fun x ->
-        let newKlingonSector = randomSectorIndexs[x + cnt]
-        quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon rnd randomSectorIndexs[cnt]
+    |> List.iter (fun _ ->
+        let newKlingonSector = randomSectorIndexs[cnt]
+        quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon random newKlingonSector
         cnt <- cnt + 1)
 
     [ 0 .. quadrant.Starbases - 1 ]
-    |> List.iter (fun x ->
-        let newStarbaseSector = randomSectorIndexs[x + cnt]
-        quadrant.Sectors[fst newStarbaseSector, snd newStarbaseSector] <- createStarbase randomSectorIndexs[cnt]
+    |> List.iter (fun _ ->
+        let newStarbaseSector = randomSectorIndexs[cnt]
+        quadrant.Sectors[fst newStarbaseSector, snd newStarbaseSector] <- createStarbase newStarbaseSector
         cnt <- cnt + 1)
 
     [ 0 .. quadrant.Stars - 1 ]
-    |> List.iter (fun x ->
-        let newStarSector = randomSectorIndexs[x + cnt]
-        quadrant.Sectors[fst newStarSector, snd newStarSector] <- createStar randomSectorIndexs[cnt]
+    |> List.iter (fun _ ->
+        let newStarSector = randomSectorIndexs[cnt]
+        quadrant.Sectors[fst newStarSector, snd newStarSector] <- createStar newStarSector
         cnt <- cnt + 1)
 
     { state with
@@ -202,6 +202,24 @@ let changeQuadrant state newQuadrant =
             match quadrant.Sectors[fst randomSectorIndexs[0], snd randomSectorIndexs[0]] with
             | Enterprise e -> e
             | _ -> state.Enterprise }
+
+(* 2590 *)
+let moveKlingons (random: Random) (quadrant: Quadrant) =
+    clearKlingonSectors quadrant
+
+    let randomSectorIndexs =
+        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors - 1), random.Next(0, maxSectors - 1)))
+        |> Seq.distinct
+        |> Seq.where (fun (x, y) ->
+            match quadrant.Sectors[x, y] with
+            | EmptySpace _ -> true
+            | _ -> false)
+        |> Seq.take quadrant.Klingons
+        |> Seq.toArray
+
+    randomSectorIndexs
+    |> Array.iter (fun newKlingonSector ->
+        quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon random newKlingonSector)
 
 let startGameText state newState =
     [ "YOUR ORDERS ARE AS FOLLOWS:"
@@ -214,7 +232,7 @@ let startGameText state newState =
 
 let startGame state =
     let newQuadrant = (rnd.Next(0, maxQuadrants - 1), rnd.Next(0, maxQuadrants - 1))
-    let newState = changeQuadrant state newQuadrant
+    let newState = changeQuadrant rnd state newQuadrant
     printList (startGameText state newState)
     newState
 
@@ -317,7 +335,7 @@ let navigateQuadrant state x y warpFactor =
     else
         let newQuadrant = (fst state.CurrentQuadrant + x, snd state.CurrentQuadrant + y)
 
-        changeQuadrant state newQuadrant
+        changeQuadrant rnd state newQuadrant
 
 let getDecimalPart num = num - Math.Truncate((double num))
 
@@ -510,31 +528,9 @@ let navigateSector state course warpFactor =
 let navigate state =
     let course = getCourse ()
 
-    (* 2590 *)
-    let klingonsMove quadrant =
-        clearKlingonSectors quadrant
-
-        let randomSectorIndexs =
-            Seq.initInfinite (fun _ -> (rnd.Next(0, maxSectors - 1), rnd.Next(0, maxSectors - 1)))
-            |> Seq.distinct
-            |> Seq.where (fun (x, y) ->
-                match quadrant.Sectors[x, y] with
-                | EmptySpace e -> true
-                | _ -> false)
-            |> Seq.take (quadrant.Klingons)
-            |> Seq.toArray
-
-        let mutable cnt = 0
-
-        [ 0 .. quadrant.Klingons - 1 ]
-        |> List.iter (fun x ->
-            let newKlingonSector = randomSectorIndexs[x + cnt]
-            quadrant.Sectors[fst newKlingonSector, snd newKlingonSector] <- createKlingon rnd randomSectorIndexs[cnt]
-            cnt <- cnt + 1)
-
     (* 2702 *)
     let klingonsFire state warpSpeed =
-        currentQuadrant state |> klingonsMove
+        moveKlingons rnd (currentQuadrant state)
         let newState = klingonsShooting state
         let mutable enterprise = newState.Enterprise
         let d6 = if warpSpeed >= 1 then 1 else warpSpeed

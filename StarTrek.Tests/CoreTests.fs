@@ -168,6 +168,102 @@ let klingonShieldTests =
     ]
 
 [<Tests>]
+let quadrantPlacementTests =
+    testList "Program.changeQuadrant placement" [
+        test "places every declared object in its own cell with matching sector ID" {
+            let state = State.createState
+            let quadrantId = (0, 0)
+            let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+
+            state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <-
+                { quadrant with Klingons = 3; Starbases = 1; Stars = 8 }
+
+            let result = Program.changeQuadrant (Random(20261220)) state quadrantId
+            let populated = result.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+            let mutable klingons = 0
+            let mutable starbases = 0
+            let mutable stars = 0
+            let mutable enterprises = 0
+
+            populated.Sectors
+            |> Array2D.iteri (fun i j sector ->
+                let expectedSectorId = (i, j)
+
+                match sector with
+                | Sector.Klingon k ->
+                    klingons <- klingons + 1
+                    Expect.equal k.SectorId expectedSectorId "Klingon SectorId must match its cell"
+                | Sector.Starbase starbase ->
+                    starbases <- starbases + 1
+                    Expect.equal starbase.SectorId expectedSectorId "starbase SectorId must match its cell"
+                | Sector.Star star ->
+                    stars <- stars + 1
+                    Expect.equal star.SectorId expectedSectorId "star SectorId must match its cell"
+                | Sector.Enterprise enterprise ->
+                    enterprises <- enterprises + 1
+                    Expect.equal enterprise.SectorId expectedSectorId "Enterprise SectorId must match its cell"
+                | Sector.EmptySpace _ -> ())
+
+            Expect.equal klingons populated.Klingons "every declared Klingon must occupy a distinct cell"
+            Expect.equal starbases populated.Starbases "every declared starbase must occupy a distinct cell"
+            Expect.equal stars populated.Stars "every declared star must occupy a distinct cell"
+            Expect.equal enterprises 1 "the Enterprise must occupy exactly one cell"
+            Expect.equal result.CurrentSector result.Enterprise.SectorId "current sector must be the Enterprise cell"
+        }
+    ]
+
+[<Tests>]
+let klingonMovementTests =
+    testList "Program.moveKlingons" [
+        test "moves each Klingon into a distinct empty cell with matching sector ID" {
+            let sectors =
+                Array2D.init maxSectors maxSectors (fun i j -> Sector.createEmptySpace (i, j))
+
+            sectors[0, 0] <- Sector.createEnterprise (0, 0)
+            sectors[0, 1] <- Sector.createStarbase (0, 1)
+            sectors[0, 2] <- Sector.createStar (0, 2)
+
+            let quadrant: Quadrant.Quadrant =
+                { Starbases = 1
+                  Stars = 1
+                  Klingons = 3
+                  QuadrantId = (0, 0)
+                  Sectors = sectors }
+
+            Program.moveKlingons (Random(20261220)) quadrant
+
+            let mutable klingons = 0
+            let mutable starbases = 0
+            let mutable stars = 0
+            let mutable enterprises = 0
+
+            quadrant.Sectors
+            |> Array2D.iteri (fun i j sector ->
+                let expectedSectorId = (i, j)
+
+                match sector with
+                | Sector.Klingon k ->
+                    klingons <- klingons + 1
+                    Expect.equal k.SectorId expectedSectorId "moved Klingon SectorId must match its cell"
+                | Sector.Starbase starbase ->
+                    starbases <- starbases + 1
+                    Expect.equal starbase.SectorId expectedSectorId "starbase must stay in its cell"
+                | Sector.Star star ->
+                    stars <- stars + 1
+                    Expect.equal star.SectorId expectedSectorId "star must stay in its cell"
+                | Sector.Enterprise enterprise ->
+                    enterprises <- enterprises + 1
+                    Expect.equal enterprise.SectorId expectedSectorId "Enterprise must stay in its cell"
+                | Sector.EmptySpace _ -> ())
+
+            Expect.equal klingons quadrant.Klingons "every Klingon must occupy a distinct empty cell"
+            Expect.equal starbases 1 "movement must not overwrite a starbase"
+            Expect.equal stars 1 "movement must not overwrite a star"
+            Expect.equal enterprises 1 "movement must not overwrite the Enterprise"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {
