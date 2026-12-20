@@ -690,6 +690,57 @@ let randomBoundsTests =
     ]
 
 [<Tests>]
+let conditionTests =
+    testList "Ship condition" [
+        test "reports Red when Klingons are present even if energy is low" {
+            let state = stateForWarp (2, 2) (3, 3) 100 0 |> addKlingonAt (5, 5)
+            Expect.equal (Program.getCondition state) Condition.Red "Klingons take priority over low energy"
+        }
+
+        test "reports Yellow when energy is low and no Klingons are present" {
+            let state = stateForWarp (2, 2) (3, 3) 100 0
+            Expect.equal (Program.getCondition state) Condition.Yellow "low energy without enemies is Yellow"
+        }
+
+        test "uses IsDocked for the Docked condition even when the stored condition is stale" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { state with
+                    Enterprise =
+                        { state.Enterprise with
+                            IsDocked = true
+                            Condition = Condition.Green } }
+
+            Expect.equal (Program.getCondition state) Condition.Docked "IsDocked is the source of truth"
+        }
+
+        test "useShieldEnergy refreshes the stored condition after spending energy" {
+            let state = stateForWarp (2, 2) (3, 3) 310 0
+            let result = Program.useShieldEnergy state 10
+
+            Expect.equal result.Enterprise.Energy 290 "warp speed 10 should cost 20 energy"
+            Expect.equal result.Enterprise.Condition Condition.Yellow "stored condition should reflect low energy"
+        }
+
+        test "shieldControl refreshes the stored condition after transferring energy to shields" {
+            let state = stateForWarp (2, 2) (3, 3) 310 0
+            let result = withInput "300\n" (fun () -> Program.shieldControl state)
+
+            Expect.equal result.Enterprise.Energy 10 "energy should be reduced by the shield transfer"
+            Expect.equal result.Enterprise.ShieldEnergy 300 "shields should hold the transferred energy"
+            Expect.equal result.Enterprise.Condition Condition.Yellow "stored condition should reflect low energy"
+        }
+
+        test "shortRangeScan refreshes a stale stored condition" {
+            let state = stateForWarp (2, 2) (3, 3) 100 0
+            Expect.equal state.Enterprise.Condition Condition.Green "fixture starts with stale Green"
+            let result, _ = captureOutput (fun () -> Program.shortRangeScan state)
+            Expect.equal result.Enterprise.Condition Condition.Yellow "scan should refresh the stored condition"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {

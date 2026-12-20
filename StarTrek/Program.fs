@@ -110,14 +110,20 @@ let checkForFatalErrors state =
 let getCondition state =
     let quadrant = currentQuadrant state
 
-    if state.Enterprise.Condition = Condition.Docked then
+    if state.Enterprise.IsDocked then
         Condition.Docked
-    else if state.Enterprise.Energy < initialEnergy / 10 then
-        Condition.Yellow
     else if quadrant.Klingons > 0 then
         Condition.Red
+    else if state.Enterprise.Energy < initialEnergy / 10 then
+        Condition.Yellow
     else
         Condition.Green
+
+let refreshCondition state =
+    { state with
+        Enterprise =
+            { state.Enterprise with
+                Condition = getCondition state } }
 
 let updateDocking state =
     let quadrant = currentQuadrant state
@@ -140,25 +146,21 @@ let updateDocking state =
                     Energy = initialEnergy
                     ShieldEnergy = initialShieldStrength
                     Torpedoes = initialTorpedoes
-                    Condition = Condition.Docked
                     IsDocked = true } }
+        |> refreshCondition
     elif state.Enterprise.IsDocked || state.Enterprise.Condition = Condition.Docked then
         let undockedState =
             { state with
                 Enterprise =
                     { state.Enterprise with
-                        IsDocked = false
-                        Condition = Condition.Green } }
+                        IsDocked = false } }
 
-        { undockedState with
-            Enterprise =
-                { undockedState.Enterprise with
-                    Condition = getCondition undockedState } }
+        refreshCondition undockedState
     else
         state
 
 let shortRangeScan state =
-    let state = updateDocking state
+    let state = updateDocking state |> refreshCondition
     let printSector (sectors: Sector array2d) line =
 
         let printIt sector =
@@ -218,12 +220,14 @@ let changeQuadrant (random: Random) state newQuadrant =
             copyEnterprise
                 { state.Enterprise with
                     Condition = Condition.Red
+                    IsDocked = false
                     SectorId = randomSectorIndexs[cnt] }
     else
         quadrant.Sectors[fst randomSectorIndexs[0], snd randomSectorIndexs[0]] <-
             copyEnterprise
                 { state.Enterprise with
                     SectorId = randomSectorIndexs[cnt]
+                    IsDocked = false
                     Condition = Condition.Green }
 
     cnt <- cnt + 1
@@ -246,13 +250,20 @@ let changeQuadrant (random: Random) state newQuadrant =
         quadrant.Sectors[fst newStarSector, snd newStarSector] <- createStar newStarSector
         cnt <- cnt + 1)
 
-    { state with
-        CurrentSector = randomSectorIndexs[0]
-        CurrentQuadrant = newQuadrant
-        Enterprise =
-            match quadrant.Sectors[fst randomSectorIndexs[0], snd randomSectorIndexs[0]] with
-            | Enterprise e -> e
-            | _ -> state.Enterprise }
+    let newState =
+        { state with
+            CurrentSector = randomSectorIndexs[0]
+            CurrentQuadrant = newQuadrant
+            Enterprise =
+                match quadrant.Sectors[fst randomSectorIndexs[0], snd randomSectorIndexs[0]] with
+                | Enterprise e -> e
+                | _ -> state.Enterprise }
+        |> refreshCondition
+
+    quadrant.Sectors[fst newState.CurrentSector, snd newState.CurrentSector] <-
+        copyEnterprise newState.Enterprise
+
+    newState
 
 (* 2590 *)
 let moveKlingons (random: Random) (quadrant: Quadrant) =
@@ -367,20 +378,23 @@ let getWarp state : (int * double) option =
 let useShieldEnergy state warpSpeed =
     let remainingEnergy = state.Enterprise.Energy - warpSpeed - 10
 
-    if remainingEnergy >= 0 then
-        { state with
-            Enterprise =
-                { state.Enterprise with
-                    Energy = remainingEnergy } }
-    else
-        printfn "SHIELD CONTROL SUPPLIES ENERGY TO COMPLETE THE MANEUVER."
-        let shieldEnergy = max 0 (state.Enterprise.ShieldEnergy + remainingEnergy)
+    let updatedState =
+        if remainingEnergy >= 0 then
+            { state with
+                Enterprise =
+                    { state.Enterprise with
+                        Energy = remainingEnergy } }
+        else
+            printfn "SHIELD CONTROL SUPPLIES ENERGY TO COMPLETE THE MANEUVER."
+            let shieldEnergy = max 0 (state.Enterprise.ShieldEnergy + remainingEnergy)
 
-        { state with
-            Enterprise =
-                { state.Enterprise with
-                    ShieldEnergy = shieldEnergy
-                    Energy = 0 } }
+            { state with
+                Enterprise =
+                    { state.Enterprise with
+                        ShieldEnergy = shieldEnergy
+                        Energy = 0 } }
+
+    refreshCondition updatedState
 
 let navigateQuadrant state x y (warpFactor: double) =
     if
@@ -461,8 +475,8 @@ let klingonsShooting (random: Random) state =
     { state with
         Enterprise =
             { enterprise with
-                ShieldEnergy = shieldUnits
-                Condition = getCondition state } }
+                ShieldEnergy = shieldUnits } }
+    |> refreshCondition
 
 let navigateSector state course warpSpeed =
     if warpSpeed <= 0 then
@@ -476,20 +490,19 @@ let navigateSector state course warpSpeed =
             let newState =
                 match state.Enterprise.IsDocked with
                 | true ->
-                    match quadrant.Klingons > 0 with
-                    | true ->
-                        { state with
-                            Enterprise =
-                                { state.Enterprise with
-                                    IsDocked = false
-                                    Condition = Condition.Red } }
-                    | false ->
-                        { state with
-                            Enterprise =
-                                { state.Enterprise with
-                                    IsDocked = false
-                                    Condition = Condition.Green } }
+                    { state with
+                        Enterprise =
+                            { state.Enterprise with
+                                IsDocked = false } }
                 | false -> state
+
+            let movedState =
+                { newState with
+                    CurrentSector = targetSector
+                    Enterprise =
+                        { newState.Enterprise with
+                            SectorId = targetSector } }
+                |> refreshCondition
 
             quadrant.Sectors
             |> Array2D.iteri (fun i j sector ->
@@ -499,15 +512,9 @@ let navigateSector state course warpSpeed =
 
                 if i = fst targetSector && j = snd targetSector then
                     quadrant.Sectors[i, j] <-
-                        copyEnterprise
-                            { newState.Enterprise with
-                                SectorId = targetSector })
+                        copyEnterprise movedState.Enterprise)
 
-            { newState with
-                CurrentSector = targetSector
-                Enterprise =
-                    { newState.Enterprise with
-                        SectorId = targetSector } }
+            movedState
 
         quadrant.Sectors[fst startSector, snd startSector] <- createEmptySpace startSector
         let mutable shipX = double (fst startSector)
@@ -738,8 +745,8 @@ let firePhasers state =
                     TotalKlingons = (state.TotalKlingons - klingonsDestroyed)
                     Enterprise =
                         { state.Enterprise with
-                            Energy = state.Enterprise.Energy - int energyUsed
-                            Condition = getCondition state } }
+                            Energy = state.Enterprise.Energy - int energyUsed } }
+                |> refreshCondition
 
             shortRangeScan (klingonsShooting rnd s1)
 
@@ -841,8 +848,8 @@ let photonTorpedoes state =
                 Enterprise =
                     { state.Enterprise with
                         Energy = state.Enterprise.Energy - 2
-                        Condition = getCondition state
                         Torpedoes = state.Enterprise.Torpedoes - 1 } }
+            |> refreshCondition
 
         shortRangeScan (klingonsShooting rnd s1)
     else
@@ -876,6 +883,7 @@ let shieldControl state =
                         { state.Enterprise with
                             ShieldEnergy = shieldEnergy
                             Energy = wrk } }
+                |> refreshCondition
         else
             printfn "SHIELD CONTROL INOPERABLE"
             state

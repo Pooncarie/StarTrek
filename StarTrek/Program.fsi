@@ -38,6 +38,8 @@ val getCourseVector: directions: int array2d -> course: double -> double * doubl
 
 val getCondition: state: State -> Condition
 
+val refreshCondition: state: State -> State
+
 val updateDocking: state: State -> State
 
 val klingonsShooting: random: System.Random -> state: State -> State
