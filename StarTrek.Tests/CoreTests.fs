@@ -897,6 +897,76 @@ let damageControlTests =
     ]
 
 [<Tests>]
+let endGameTests =
+    testList "End-of-game summary" [
+        test "every ending reports the actual stardate rather than the deadline" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { baseState with
+                    StarDate = 2123.5
+                    StartedOnStardate = 2000.0
+                    NumberOfStarDays = 30
+                    InitialKlingons = 20 }
+
+            let endings = [ Destroyed; Won; Quit; TooLong; NoEnergy; FatalError ]
+
+            for ending in endings do
+                let text =
+                    Program.getEndOfGameText { state with EndOfGameReason = Some ending }
+                    |> String.concat "\n"
+
+                Expect.isTrue
+                    (text.Contains($"IT IS STARDATE {state.StarDate}."))
+                    $"{ending} should report the actual ending stardate"
+
+                Expect.isFalse
+                    (text.Contains($"IT IS STARDATE {state.StarDate + double state.NumberOfStarDays}."))
+                    $"{ending} must not report the mission deadline as the ending stardate"
+        }
+
+        test "Destroyed reports its stardate once" {
+            let state = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let text =
+                Program.getEndOfGameText
+                    { state with
+                        StarDate = 2123.5
+                        EndOfGameReason = Some Destroyed }
+                |> String.concat "\n"
+
+            let occurrences = text.Split("IT IS STARDATE", StringSplitOptions.None).Length - 1
+            Expect.equal occurrences 1 "Destroyed should contain a single stardate line"
+        }
+
+        test "Won efficiency rating follows the BASIC formula" {
+            let baseState = stateForWarp (2, 2) (3, 3) 3000 0
+
+            let state =
+                { baseState with
+                    StarDate = 2020.0
+                    StartedOnStardate = 2000.0
+                    NumberOfStarDays = 30
+                    InitialKlingons = 10
+                    TotalKlingons = 0
+                    EndOfGameReason = Some Won }
+
+            Expect.floatClose
+                Accuracy.high
+                (Program.getEfficiencyRating state)
+                250.0
+                "1000 * (10 initial Klingons / 20 elapsed stardates)^2 = 250"
+
+            let text = Program.getEndOfGameText state |> String.concat "\n"
+            Expect.isTrue (text.Contains("YOUR EFFICIENCY RATING IS 250.")) "summary should print the calculated rating"
+        }
+
+        test "createState records the initial Klingon count" {
+            Expect.equal State.createState.InitialKlingons State.createState.TotalKlingons "K7 should start equal to K9"
+        }
+    ]
+
+[<Tests>]
 let quadrantNameTests =
     testList "QuadrantNames.quadrantName" [
         test "uses the BASIC quadrant region and Roman numeral" {

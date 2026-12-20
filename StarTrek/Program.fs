@@ -58,21 +58,25 @@ let printList (list: string list) =
     list |> List.iter (fun line -> printfn "%s" line)
 
 
+let getEfficiencyRating state =
+    let elapsedStardates = state.StarDate - state.StartedOnStardate
+    let ratio = double state.InitialKlingons / elapsedStardates
+    1000.0 * ratio * ratio
+
 let getEndOfGameText state =
-    let starDate = $"IT IS STARDATE {state.StarDate + double state.NumberOfStarDays}."
+    let starDate = $"IT IS STARDATE {state.StarDate}."
 
     match state.EndOfGameReason with
     | Some Destroyed ->
         [ starDate
           "THE ENTERPRISE HAS BEEN DESTROYED. THEN FEDERATION "
-          "WILL BE CONQUERED"
-          $"IT IS STARDATE {state.StarDate + double state.NumberOfStarDays}" ]
+          "WILL BE CONQUERED" ]
     | Some Won ->
         [ starDate
           "CONGRATULATIONS, CAPTAIN! THE LAST KLINGON BATTLE CRUISER"
           "MENACING THE FEDERATION HAS BEEN DESTROYED."
           ""
-          $"YOUR EFFICIENCY RATING IS {double state.NumberOfStarDays - state.StarDate}." ]
+          $"YOUR EFFICIENCY RATING IS {getEfficiencyRating state}." ]
     | Some Quit ->
         [ starDate
           $"THERE WERE {state.TotalKlingons} KLINGON BATTLE CRUISERS LEFT AT"

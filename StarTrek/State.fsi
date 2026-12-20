@@ -20,6 +20,7 @@ type State =
       DamageRepairDelay: double
       CurrentQuadrant: QuadrantId
       CurrentSector: SectorId
+      InitialKlingons: int
       TotalKlingons: int
       TotalStarbases: int
       TotalStars: int

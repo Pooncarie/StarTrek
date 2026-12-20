@@ -18,6 +18,7 @@ type State = {
     DamageRepairDelay : double     // D4
     CurrentQuadrant : QuadrantId
     CurrentSector : SectorId
+    InitialKlingons : int          // K7
     TotalKlingons : int
     TotalStarbases : int
     TotalStars : int    
@@ -53,6 +54,7 @@ let createState =
         DamageRepairDelay = 0.5 * rnd.NextDouble()
         CurrentQuadrant = QuadrantId(0, 0)
         CurrentSector = SectorId(0,0)
+        InitialKlingons = 0
         TotalKlingons = 0
         TotalStarbases = 0
         TotalStars = 0
@@ -70,7 +72,11 @@ let createState =
             totalStars <- totalStars + quadrant.Stars
         )
 
-    { s with TotalKlingons = totalKlingons; TotalStarbases = totalStarbases; TotalStars = totalStars;  }
+    { s with
+        InitialKlingons = totalKlingons
+        TotalKlingons = totalKlingons
+        TotalStarbases = totalStarbases
+        TotalStars = totalStars }
 
 
 let getKlingons state =
