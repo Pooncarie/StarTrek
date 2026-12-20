@@ -195,7 +195,7 @@ let shortRangeScan state =
 let changeQuadrant (random: Random) state newQuadrant =
 
     let randomSectorIndexs =
-        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors - 1), random.Next(0, maxSectors - 1)))
+        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors), random.Next(0, maxSectors)))
         |> Seq.distinct
         |> Seq.take (40)
         |> Seq.toArray
@@ -259,7 +259,7 @@ let moveKlingons (random: Random) (quadrant: Quadrant) =
     clearKlingonSectors quadrant
 
     let randomSectorIndexs =
-        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors - 1), random.Next(0, maxSectors - 1)))
+        Seq.initInfinite (fun _ -> (random.Next(0, maxSectors), random.Next(0, maxSectors)))
         |> Seq.distinct
         |> Seq.where (fun (x, y) ->
             match quadrant.Sectors[x, y] with
@@ -281,9 +281,9 @@ let startGameText state newState =
       "   YOUR MISSION BEGINS WITH YOUR STARSHIP LOCATED"
       $"   IN THE GALACTIC QUADRANT {(quadrantName newState.CurrentQuadrant)}" ]
 
-let startGame state =
-    let newQuadrant = (rnd.Next(0, maxQuadrants - 1), rnd.Next(0, maxQuadrants - 1))
-    let newState = changeQuadrant rnd state newQuadrant
+let startGame (random: Random) state =
+    let newQuadrant = (random.Next(0, maxQuadrants), random.Next(0, maxQuadrants))
+    let newState = changeQuadrant random state newQuadrant
     printList (startGameText state newState)
     newState
 
@@ -937,7 +937,7 @@ let mainLoop () =
             Function = endOfGame
             Exit = true } ]
 
-    let mutable state = startGame createState
+    let mutable state = startGame rnd createState
     state <- shortRangeScan state
 
     while true do

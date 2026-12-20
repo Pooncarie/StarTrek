@@ -9,6 +9,19 @@ type private FixedRandom(value: double) =
     inherit Random()
     override _.NextDouble() = value
 
+type private FirstCallsRandom(firstCalls: int) =
+    inherit Random(20261220)
+    let mutable remaining = firstCalls
+
+    override _.Next(minValue: int, maxValue: int) =
+        if remaining > 0 then
+            remaining <- remaining - 1
+            maxValue - 1
+        else
+            base.Next(minValue, maxValue)
+
+    override _.NextDouble() = 0.5
+
 let private withInput input action =
     let originalInput = Console.In
 
@@ -607,6 +620,72 @@ let klingonVolleyTests =
 
             Expect.equal result.Enterprise.ShieldEnergy 100 "both shield hits should be applied"
             Expect.equal result.Enterprise.WarpEngines -3.0 "device damage from both hits should accumulate"
+        }
+    ]
+
+[<Tests>]
+let randomBoundsTests =
+    testList "Random board bounds" [
+        test "changeQuadrant can place objects in the eighth row or column" {
+            let state = State.createState
+            let quadrantId = (4, 4)
+            let quadrant = state.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+
+            state.Galaxy.Quadrants[fst quadrantId, snd quadrantId] <-
+                { quadrant with Klingons = 3; Starbases = 1; Stars = 8 }
+
+            let random = Random(20261220)
+            let sawIndexSeven = ref false
+
+            let _, _ =
+                captureOutput (fun () ->
+                    for _ in 1..25 do
+                        let result = Program.changeQuadrant random state quadrantId
+                        let resultQuadrant = result.Galaxy.Quadrants[fst quadrantId, snd quadrantId]
+
+                        resultQuadrant.Sectors
+                        |> Array2D.iteri (fun i j sector ->
+                            match sector with
+                            | Sector.EmptySpace _ -> ()
+                            | _ when i = maxSectors - 1 || j = maxSectors - 1 -> sawIndexSeven.Value <- true
+                            | _ -> ())
+
+                        if fst result.CurrentSector = maxSectors - 1 || snd result.CurrentSector = maxSectors - 1 then
+                            sawIndexSeven.Value <- true)
+
+            Expect.isTrue sawIndexSeven.Value "placement should be able to use row or column index 7"
+        }
+
+        test "moveKlingons can place a Klingon in the eighth row or column" {
+            let sectors =
+                Array2D.init maxSectors maxSectors (fun i j -> Sector.createEmptySpace (i, j))
+
+            let quadrant: Quadrant.Quadrant =
+                { Starbases = 0
+                  Stars = 0
+                  Klingons = 20
+                  QuadrantId = (0, 0)
+                  Sectors = sectors }
+
+            let random = Random(20261220)
+            let sawIndexSeven = ref false
+
+            for _ in 1..20 do
+                Program.moveKlingons random quadrant
+
+                quadrant.Sectors
+                |> Array2D.iteri (fun i j sector ->
+                    match sector with
+                    | Sector.Klingon _ when i = maxSectors - 1 || j = maxSectors - 1 -> sawIndexSeven.Value <- true
+                    | _ -> ())
+
+            Expect.isTrue sawIndexSeven.Value "Klingon movement should be able to use row or column index 7"
+        }
+
+        test "startGame can select a starting quadrant in the eighth row and column" {
+            let state = State.createState
+            let result, _ = captureOutput (fun () -> Program.startGame (FirstCallsRandom 2) state)
+            Expect.equal result.CurrentQuadrant (7, 7) "starting quadrant indices should include 7"
         }
     ]
 
